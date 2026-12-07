@@ -1,0 +1,2658 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mini-pixel-art-omni · WebGPU Demo</title>
+<style>
+:root {
+  --bg: #f6f5f2;
+  --panel: #ffffff;
+  --panel-alt: #f0efe9;
+  --ink: #1b1c1e;
+  --muted: #66676e;
+  --line: #dedcd6;
+  --accent: #276958;
+  --accent-hover: #1f5648;
+  --accent-soft: rgba(39, 105, 88, 0.11);
+  --accent-ink: #ffffff;
+  --warn: #a8540a;
+  --ok: #276958;
+  --bad: #b3261e;
+  --check-a: #e8e6e0;
+  --check-b: #f7f6f2;
+  --shadow: 0 1px 2px rgba(20, 20, 22, 0.04), 0 4px 14px rgba(20, 20, 22, 0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151618;
+    --panel: #1f2024;
+    --panel-alt: #27282e;
+    --ink: #ededef;
+    --muted: #9899a2;
+    --line: #32333a;
+    --accent: #63c2a4;
+    --accent-hover: #7ad0b5;
+    --accent-soft: rgba(99, 194, 164, 0.14);
+    --accent-ink: #0d211b;
+    --warn: #e5a356;
+    --ok: #63c2a4;
+    --bad: #f08b84;
+    --check-a: #282a30;
+    --check-b: #31333b;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 18px rgba(0, 0, 0, 0.18);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151618;
+  --panel: #1f2024;
+  --panel-alt: #27282e;
+  --ink: #ededef;
+  --muted: #9899a2;
+  --line: #32333a;
+  --accent: #63c2a4;
+  --accent-hover: #7ad0b5;
+  --accent-soft: rgba(99, 194, 164, 0.14);
+  --accent-ink: #0d211b;
+  --warn: #e5a356;
+  --ok: #63c2a4;
+  --bad: #f08b84;
+  --check-a: #282a30;
+  --check-b: #31333b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 1020px; margin: 0 auto; padding: 22px 16px 56px; }
+
+/* Header */
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand canvas {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  background: var(--panel-alt);
+  border: 1px solid var(--line);
+}
+h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+.badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  letter-spacing: 0.01em;
+}
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.nav a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13px;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.nav a:hover { color: var(--ink); background: var(--panel-alt); }
+.sub { color: var(--muted); margin: 0 0 14px; font-size: 13.5px; max-width: 820px; }
+
+/* Model status bar */
+.model-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+  flex-shrink: 0;
+}
+.dot.ok { background: var(--ok); }
+.dot.err { background: var(--bad); }
+.model-status-text { color: var(--ink); font-weight: 500; }
+.progress-wrap {
+  flex: 1;
+  min-width: 140px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--panel-alt);
+  overflow: hidden;
+  display: none;
+}
+.progress-wrap.show { display: block; }
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 120ms linear;
+}
+.model-meta { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+/* Mode Tabs */
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--panel-alt);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+.tab {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 7px 16px;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background 120ms, color 120ms;
+}
+.tab:hover { color: var(--ink); }
+.tab.active {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.view { display: none; }
+.view.active { display: block; }
+
+/* Panels & Controls */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+}
+label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+input[type=text], input[type=number], select {
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+input[type=text]:focus, input[type=number]:focus, select:focus {
+  border-color: var(--accent);
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--ink);
+  margin-top: 22px;
+  cursor: pointer;
+  user-select: none;
+}
+.check input { margin: 0; accent-color: var(--accent); cursor: pointer; }
+button {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms, opacity 120ms, border-color 120ms, color 120ms;
+}
+button.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+button.secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+button.secondary:hover:not(:disabled) { background: var(--panel-alt); }
+button.mini {
+  padding: 4px 9px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+button:disabled { opacity: 0.45; cursor: default; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip {
+  font-size: 12px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 500;
+}
+.chip:hover { color: var(--ink); border-color: var(--muted); background: var(--panel-alt); }
+
+#status { font-size: 13px; color: var(--muted); }
+#warn { font-size: 12.5px; color: var(--warn); margin-top: 7px; min-height: 1.1em; }
+
+/* Checkerboard helper */
+.checker {
+  background-color: var(--check-b);
+  background-image:
+    linear-gradient(45deg, var(--check-a) 25%, transparent 25%, transparent 75%, var(--check-a) 75%),
+    linear-gradient(45deg, var(--check-a) 25%, transparent 25%, transparent 75%, var(--check-a) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+/* T2I Results Grid */
+.results-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.results-title { font-size: 13px; font-weight: 600; color: var(--muted); }
+#grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 14px;
+}
+.empty-hint {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--muted);
+  padding: 28px 12px;
+  font-size: 13.5px;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.tile canvas {
+  width: 128px;
+  height: 128px;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.tile-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.tile-actions a, .tile-actions button {
+  font-size: 11.5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 500;
+  cursor: pointer;
+}
+.tile-actions a:hover, .tile-actions button:hover {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.tile-cap {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink);
+  text-align: center;
+  background: var(--accent-soft);
+  padding: 4px 8px;
+  border-radius: 6px;
+  width: 100%;
+  word-break: break-word;
+}
+
+/* I2T Studio */
+.i2t-grid {
+  display: grid;
+  grid-template-columns: minmax(290px, 340px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .i2t-grid { grid-template-columns: 1fr; }
+}
+.studio-col { display: flex; flex-direction: column; gap: 12px; }
+.canvas-frame {
+  position: relative;
+  width: 288px;
+  height: 288px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.03);
+}
+.canvas-frame.dragover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+#drawCanvas {
+  width: 288px;
+  height: 288px;
+  display: block;
+  image-rendering: pixelated;
+}
+.grid-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(128, 128, 128, 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(128, 128, 128, 0.18) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.grid-overlay.hidden { display: none; }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.tool-btn {
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+.tool-btn:hover { background: var(--panel-alt); }
+.tool-btn.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.tool-btn.active:hover { background: var(--accent-hover); }
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 5px;
+  max-width: 288px;
+}
+.swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  padding: 0;
+  cursor: pointer;
+}
+.swatch.active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  transform: scale(1.08);
+}
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.color-row input[type=color] {
+  width: 30px;
+  height: 26px;
+  padding: 1px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.presets-strip {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .presets-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+  width: 100%;
+}
+.preset-btn:hover { border-color: var(--accent); color: var(--ink); background: var(--panel-alt); }
+.preset-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.preset-btn.active:hover { background: var(--accent-soft); }
+.preset-btn canvas {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  border-radius: 4px;
+}
+.preset-btn span {
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caption-box {
+  padding: 16px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.caption-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.caption-out {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: var(--ink);
+  min-height: 1.5em;
+  word-break: break-word;
+}
+.caption-gt {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.caption-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+.tok-pill {
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.drop-hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+footer {
+  margin-top: 26px;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div class="brand">
+      <canvas id="brandIcon" width="16" height="16"></canvas>
+      <h1>mini-pixel-art-omni</h1>
+      <span class="badge">18.9M · MoT · WebGPU</span>
+    </div>
+    <nav class="nav">
+      <a href="https://github.com/AnticPan/mini-pixel-art-omni" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://huggingface.co/AnticPan/mini-pixel-art-omni" target="_blank" rel="noopener">Hugging Face</a>
+      <button id="themeBtn" class="chip" type="button" title="Toggle theme">◐</button>
+      <button id="langBtn" class="chip" type="button">中文</button>
+    </nav>
+  </header>
+  <p class="sub" data-i18n="sub"></p>
+
+  <div class="model-bar">
+    <span id="statusDot" class="dot"></span>
+    <span id="modelStatus" class="model-status-text">Initializing…</span>
+    <div id="progressWrap" class="progress-wrap"><div id="progressFill" class="progress-fill"></div></div>
+    <span id="modelMeta" class="model-meta"></span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabT2I" role="tab" aria-selected="true" data-tab="t2i" data-i18n="tab_t2i"></button>
+    <button class="tab" id="tabI2T" role="tab" aria-selected="false" data-tab="i2t" data-i18n="tab_i2t"></button>
+  </div>
+
+  <!-- TAB 1: TEXT TO IMAGE -->
+  <div id="viewT2I" class="view active">
+    <section class="panel">
+      <label for="caption" data-i18n="caption_lbl"></label>
+      <input id="caption" type="text" value="red potion bottle" autocomplete="off" spellcheck="false">
+      <div class="chips" id="examples"></div>
+      <div id="warn"></div>
+      <div class="row">
+        <div><label for="count" data-i18n="count"></label><input id="count" type="number" min="1" max="32" value="8"></div>
+        <div><label for="steps" data-i18n="steps"></label><input id="steps" type="number" min="1" max="64" value="16"></div>
+        <div><label for="cfg" data-i18n="cfg"></label><input id="cfg" type="number" min="1" max="6" step="0.5" value="1.5"></div>
+        <div><label for="seed" data-i18n="seed"></label><input id="seed" type="number" min="0" value="0"></div>
+        <div><label class="check"><input id="forcecpu" type="checkbox"> <span data-i18n="cpu"></span></label></div>
+      </div>
+      <div class="actions">
+        <button id="goBtn" class="primary" data-i18n="go"></button>
+        <button id="captionAllBtn" class="secondary" type="button" style="display:none" data-i18n="caption_all"></button>
+        <span id="status"></span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="results-head">
+        <span class="results-title" id="resultsTitle" data-i18n="results_title"></span>
+      </div>
+      <div id="grid">
+        <div class="empty-hint" data-i18n="empty_grid"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- TAB 2: IMAGE TO TEXT & 16x16 PIXEL STUDIO -->
+  <div id="viewI2T" class="view">
+    <section class="panel">
+      <label data-i18n="presets_lbl"></label>
+      <div class="presets-strip" id="presetsStrip"></div>
+    </section>
+
+    <section class="panel">
+      <div class="i2t-grid">
+        <div class="studio-col">
+          <div class="canvas-frame checker" id="canvasFrame">
+            <canvas id="drawCanvas" width="16" height="16"></canvas>
+            <div class="grid-overlay" id="gridOverlay"></div>
+          </div>
+
+          <div class="toolbar">
+            <button class="tool-btn active" data-tool="brush" data-i18n="tool_brush"></button>
+            <button class="tool-btn" data-tool="eraser" data-i18n="tool_eraser"></button>
+            <button class="tool-btn" data-tool="fill" data-i18n="tool_fill"></button>
+            <button class="tool-btn" data-tool="pick" data-i18n="tool_pick"></button>
+            <button class="tool-btn" id="mirrorBtn" type="button" data-i18n="tool_mirror"></button>
+            <button class="tool-btn active" id="gridBtn" type="button" data-i18n="tool_grid"></button>
+          </div>
+
+          <div class="swatches" id="swatches"></div>
+
+          <div class="color-row">
+            <input type="color" id="colorPicker" value="#d93838">
+            <span id="colorReadout" style="font-family: ui-monospace, Menlo, monospace; font-size: 12px;">#d93838</span>
+            <span style="margin-left: auto; display: flex; gap: 6px;">
+              <button class="tool-btn" id="undoBtn" type="button" data-i18n="undo"></button>
+              <button class="tool-btn" id="clearBtn" type="button" data-i18n="clear"></button>
+            </span>
+          </div>
+
+          <div class="toolbar">
+            <button class="tool-btn" id="uploadBtn" type="button" data-i18n="upload_png"></button>
+            <button class="tool-btn" id="downloadSpriteBtn" type="button" data-i18n="download_png"></button>
+            <input type="file" id="fileInput" accept="image/*" class="sr-only">
+          </div>
+          <p class="drop-hint" data-i18n="drop_hint"></p>
+        </div>
+
+        <div class="studio-col">
+          <div class="caption-box">
+            <div class="caption-label">
+              <span data-i18n="pred_caption"></span>
+              <span id="i2tLatency"></span>
+            </div>
+            <div class="caption-out" id="captionOut">—</div>
+            <div class="caption-gt" id="captionGt" style="display:none"></div>
+            <div class="caption-tokens" id="captionTokens"></div>
+          </div>
+
+          <div class="row" style="margin-top: 2px;">
+            <div>
+              <label for="i2tTemp" data-i18n="temp_lbl"></label>
+              <input id="i2tTemp" type="number" min="0" max="1.5" step="0.1" value="0">
+            </div>
+            <div>
+              <label class="check"><input id="autoCap" type="checkbox" checked> <span data-i18n="auto_cap"></span></label>
+            </div>
+          </div>
+
+          <div class="actions" style="margin-top: 2px;">
+            <button id="captionBtn" class="primary" type="button" data-i18n="run_caption"></button>
+            <button id="sendToT2IBtn" class="secondary" type="button" data-i18n="gen_from_cap"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <span data-i18n="footer_note"></span>
+    <span>Weights: <a href="https://huggingface.co/AnticPan/mini-pixel-art-omni" target="_blank" rel="noopener">AnticPan/mini-pixel-art-omni</a> (fp16, 38 MB)</span>
+  </footer>
+</main>
+
+<script>
+"use strict";
+
+// ==================== CONSTANTS & PRESETS ====================
+const HF_BASE = "https://huggingface.co/AnticPan/mini-pixel-art-omni/resolve/main/";
+const URL_PARAMS = new URLSearchParams(location.search);
+const IS_LOCAL = URL_PARAMS.get("local") === "1" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+const ASSET_BASE = URL_PARAMS.get("base") || (IS_LOCAL ? "./" : HF_BASE);
+const CACHE_NAME = "mini-pixel-art-omni-v1";
+
+const PAD = 0, UNK = 1, NULL_ID = 2, BOS = 3, EOS = 4;
+const T2I_LEN = 12, I2T_LEN = 13;
+const TASK_T2I = 0, TASK_I2T = 1;
+const INV_SQRT2 = 0.7071067811865476;
+
+const EXAMPLES = [
+  "red potion bottle",
+  "silver greatsword",
+  "green slime",
+  "golden key",
+  "wooden treasure chest",
+  "blue mage hat",
+  "magic spellbook",
+  "cute white ghost",
+  "red mushroom",
+  "orange pumpkin",
+];
+
+const SWATCH_HEX = [
+  "#141418", "#3d2b24", "#7a442a", "#b86f3a", "#e6b450", "#f4e285",
+  "#d93838", "#e87098", "#8f3c96", "#42489c", "#3578c7", "#4fc3d9",
+  "#2e7d52", "#6cc452", "#f5f5f7", "#c4c7d1", "#7c8291", "#454a57",
+  "#8c1d24", "#e0702b", "#f0c29e", "#634087", "#214063", "#a2e8c0",
+];
+
+// 8 held-out test sprites never seen during training (little-endian uint16[256] palette indices)
+const I2T_PRESETS = [
+  { label: "chicken drumstick", short: "drumstick", tokens_b64: "AAAAAAAAcQBxAHEAcQBxAAAAAAAAAAAAAAAAAAAAAAAAAAAAcQDZB9kH2QfZB3QOcQAAAAAAAAAAAAAAAAAAAAAAcQDZB9kHsAiwCNkH2Qd0DnEAAAAAAAAAAAAAAAAAcQB0DtkH2QewCLAI2QfZBwkNdA5xAAAAAAAAAAAAAABxAHQO2QfZB9kH2QfZB9kH2Qd0DnEAAAAAAAAAAAAAAHEAdA7ZB9kHdA50DtkH2QfZB3QOcQAAAAAAAAAAAAAAcQB0DtkH2Qd0DnQOdA7ZB9kHdA5xAAAAAAAAAAAAAABxAHQOdA7ZB9kH2Qd0DtkH2Qd0DnEAAAAAAAAAAAAAAAAAcQB0DnQOdA50DnQO2QfZB9kHdA5xAAAAAAAAAAAAAAAAAHEAcQB0DnQOdA50DtkH2Qd0DnEAAAAAAAAAAAAAAAAAAAAAAHEAcQBxAHEAdA50DhEOEQ5xAHEAcQAAAAAAAAAAAAAAAAAAAAAAAABxAHEAuQgRDpIGkgaSBnEAAAAAAAAAAAAAAAAAAAAAAAAAcQBxABEOEQ65CLkIcQAAAAAAAAAAAAAAAAAAAAAAAAAAAHEAEQ4RDnEAcQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcQC5CLkIcQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHEAcQAAAAAAAAA=" },
+  { label: "curved greatsword", short: "greatsword", tokens_b64: "fgd+BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB+B9wIfgcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4H3AhJDH4HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfgfcCEkMsgF+BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAB+B9wISQyLArIBfgcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfgfcCMQOiwKyAX4HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4H3AjEDosCiwJ+BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAB+B9wIxA6LAosCfgcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfgfcCMQOiwKLAn4HAAB+B34HAAAAAAAAAAAAAAAAAAAAAH4H3AjEDosCsgF+B34H1gF+BwAAAAAAAAAAAAAAAAAAAAB+B9wIxA6yAX4H1gH+A34HAAAAAAAAAAAAAAAAAAAAAAAAfgfCDH4HVACiDX4HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4HZQx+Bw4Eog1+BwAAAAAAAAAAAAAAAAAAAAAAAH4HZQz+A34HfgcOBKINfgd+BwAAAAAAAAAAAAAAAAAAAAB+B34HAAAAAH4HDgSLAn4HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB+B34Hfgc=" },
+  { label: "ship's wheel", short: "ship wheel", tokens_b64: "AAAAAAAAAAAAAAAAAABFCEUIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG0FRQgAAAAAAAAAAAAAAAAAAAAAAABFCEUIAAAAAEUIywVFCEUIAAAAAEUIRQgAAAAAAAAAAEUIrAlFCEUI9gf2B/YH9gdFCEUIrAlFCAAAAAAAAAAAAABFCMQJ9ge5ArkCuQK5AvYHxAlFCAAAAAAAAAAAAAAAAEUI9ge5AkUIgQpFCEUIuQL2B0UIAAAAAAAAAABFCEUI9gdtBUUIbQWBCkUIbQVFCG0F9gdFCEUIAABFCHABxAn2B20FuQK5Ai8MLwy5ArkCbQX2B8QJ9gdFCEUIRQhFCPYHbQVFCEUIUg1SDUUIRQhtBfYHRQhFCEUIAAAAAEUI9gdtBUUILw4/BEUILw5FCG0F9gdFCAAAAAAAAAAAAABFCPYHbQVFCIAPRQhFCMQJ9gdFCAAAAAAAAAAAAAAAAEUIuQLECfYH9gf2B/YHxAm5AkUIAAAAAAAAAAAAAEUIrAlFCEUIuQK5ArkCuQJFCEUIrAlFCAAAAAAAAAAARQhFCAAAAABFCD8ERQhFCAAAAABFCEUIAAAAAAAAAAAAAAAAAAAAAAAAuQI/BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABFCEUIAAAAAAAAAAAAAAAAAAA=" },
+  { label: "yellow pickup truck", short: "pickup truck", tokens_b64: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABOAE4ATgBOAE4ATgAAAAAAAAAAAAAAAAAAAAAAAABOADUJNQk1CTUJNQk1CU4AAAAAAAAAAAAAAAAAAABOAIMIFQUVBRUFvACDCHYNgwhOAAAAAAAAAAAAAAAAAE4AFQUVBdIN0g3+C8kNKgKdDE4AAAAAAAAAAAAAAE4AWAjSDdINhgCGADUJyQ0qAoMITgBOAE4AAAAAAE4ANQk1CTUJNQk1CTUJgwg1CTUJ6QM1CTUJNQlOAE4A/gtOAk4CTgJOAk4CgwiDCIMIgwgJDYMIgwiDCE4ATgDPBHcDdwN3A34BnQyyCLIIsgjVDgkNsghmCc8CTgBOANUOdwNOAGYJ1Q7VDiIFZgkiBdUOCQ2HBeEBTgBOAE4AwwLDAsMCwwLDAsMCZgmbBU4ATgBOAGYJEQpOAAAAAABOAGYJ4QFOAE4ATgBmCX8ATgAAAAAATgARCk4AAAAAAAAATgBOAAAAAABOAGYJfwBOAAAAAAAAAE4AAAAAAAAAAAAAAAAAAAAAAAAATgBOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" },
+  { label: "music box with a sparkle", short: "music box", tokens_b64: "AAAAAAAAAAAAAAAAAAAAADUBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADUBGQQ1AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADUBgQCBABkENQEAAAAAAAAAAAAAAAAAAAAAAAAAADUBGQSBABkEGAs1AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1ARkEGAs1AQAAAAAAAAAAAAAAAAAAAAAAAAAANQE1ATUBNQEYCzUBNQE1AQAAAAAAAAAAAAAAAAAANQFkAWQBsQZPCDUBTwhPCE8INQEAAAAAAAAAAAAANQGLCnYHdgd2B8kNNQHJDckNyQ1nATUBAAAAAAAANQFrDMkNyQ3JDckNyQ3JDckNZwFnAWcBkQc1AQAAAAA1Ab8HdwB3AHcAGAsYCxgLGAtcClwKYALeBN4ENQE1AcgGRQkKBpEHkQeRB5EHkQeRB5EHkQfeBN4E3gQ1ATUBkQfEB8QHYAKRB5EHkQeRB5EHkQfeBN4E3gTeBDUBAAA1AZEHkQeRB5EHkQeRB78HkQfeBN4E3gTeBDUBAAAAAAAANQHKDcoNyg0nCycLJwsnCycLJwsnCzUBAAAAAAAAAAA1Ab8HJws1ATUBNQE1ATUBNQHeBN4ENQEAAAAAAAAAAAAANQE1AQAAAAAAAAAAAAAAADUBNQEAAAAAAAA=" },
+  { label: "sparkling crystal potion bottle with a heart label", short: "heart potion", tokens_b64: "AAAAAAAAAAAAAAAA7ALsAuwC7AIAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7AJDBEMEQwThBOwCAAAAAAAAAAAAAAAAAAAAAAAA7AIYAuEE4QThBNUMkw/sAgAAAAAAAAAAAAAAAAAAAADsAgoAngYKALcCkw+SAewCAAAAAAAAAAAAAAAAAAAAAAAA7AIDA9UM1QzXCOwCAAAAAAAAAAAAAAAAAAAAAAAAAADsAjACCw0LDW0E7AIAAAAAAAAAAAAAAAAAAAAA7AIwAjACMAIwAkYJKA5tBG0E7AIAAAAAAAAAAAAA7AIwAhQOKgswAjACKA42DzcH1whOCOwCAAAAAAAA7AIwAhQO2g8wApQNlA2UDZQNAwNfCB8ITgjsAgAAAADsAjACYAuhDpQNngZtC20LMwQPBygOeA1OCOwCAAAAAOwCMAKSAXkDlA1tC20LbQsABHYAeA14DU4I7AIAAAAAAADsAjACvAv3BA8HbQsABHYAeA14DU4I7AIAAAAAAAAAAAAA7AL4C6EOdgAPB3YAeA14DU4I7AIAAAAAAAAAAAAAAADsAjACvAu8C3gNeA14DU4I7AIAAAAAAAAAAAAAAAAAAAAA7AIwAmQBZAFOCE4I7AIAAAAAAAAAAAAAAAAAAAAAAAAAAOwC7ALsAuwC7AIAAAAAAAAAAAAAAAA=" },
+  { label: "angora rabbit", short: "rabbit", tokens_b64: "AAAAAAAAAAAAAJABkAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJABCQGQAfwOkAGQAQAAAAAAAAAAAAAAAAAAAAAAAJABZgoJAZAByAquCJABAAAAAAAAAAAAAAAAAAAAAAAAkAFmCqEBPg66D64IkAEAAAAAAAAAAAAAAAAAAAAAAACQAWYKoQHICroPrgiQAQAAAAAAAAAAAAAAAAAAAACQAYsOiw6LDsgKug+QAQAAAAAAAAAAAAAAAAAAAACQAYsOiw6LDosOiw7EBJABkAGQAZABAAAAAAAAAAAAAJABiw6LDosOsASLDosO4gCLDosOiw6QAQAAAAAAAJABiw6LDosOsASQAYsOiw7EBIsOiw6LDosOkAEAAAAAkAGLDsYIiw6LDosOiw7EBIsOiw6LDosOiw6LDpABAAAAAJABTw+LDosOiw7EBIsOiw6LDosOiw6LDosOxASQAQAAAACQAQkBCQEJAYsOiw6LDsQEiw6LDosOiw7ICpABAAAAAJAByArICosOiw6LDsgKfAKLDosOiw7EBHwCkAEAAAAAAACQAaME4gDiAMgKyQd8AsQExATEBKMEkAEAAAAAAAAAAJABxgSQAa4IrgiQAa4IrgiuCJABkAEAAAAAAAAAAAAAkAGQAZABkAGQAZABkAGQAZABAAAAAAAAAAA=" },
+  { label: "sleepy black yak with a bell collar", short: "black yak", tokens_b64: "AABFCEUIAAAAAAAAAAAAAAAAAAAAAEUIRQgAAAAAAABFCLsCRQgAAEUIRQhFCEUIRQgAAAAARQi7AkUIAAAAAEUIuwK8D0UITAGhB0wBTAHpAUUIRQg1DxIKRQgAAAAARQgSCrsCTAGhB0wBTAFMAUwBYgtiC2ILmQRFCAAAAABFCJkEmQRMAUwBTAFMAUwBTAFMAZkEmQRFCAAAAAAAAAAARQhFCEwBTAFMAUwBTAFMAUwBRQhFCEUIAAAAAAAARQjpAekBRQjpAUwBTAFFCEUITAHpAekB6QFFCAAAAAAAAEUIRQglAyUDJQMlA0wBTAFMAUQORQhFCEwBRQgAAAAAAABFCCUDHwYfBiUDTAFMAUUITAFMAUwBTAHpAUUIAAAAAEUIJQMlAx8GJQPpAekB7ghMAUwBTAFMAekBRQgAAAAAAABFCKACoAKgAu4I7ghMAUwBTAFMAUwBRQgAAAAAAAAAAEUI6QFfCRQNYAJMAUwBTAFMAekB6QFFCAAAAAAAAAAARQjpAV0AXQBwAUwBTAHpAekB6QHpAUUIAAAAAAAAAABFCOkBcAEcAcAATAFMAUUIRQjpAekBRQgAAAAAAAAAAEUI6QHpAUUIRQjpAekBRQgAAEUIRQgAAAAAAAAAAAAAAABFCEUIAAAAAEUIRQgAAAAAAAAAAAAAAAA=" },
+];
+
+// ==================== I18N ====================
+const I18N = {
+  en: {
+    sub: "A single 18.9M-parameter pixel-space Mixture-of-Transformers (MoT) for 16×16 Text-to-Image and Image-to-Text. Runs 100% locally in your browser via WebGPU (with automatic CPU fallback) — prompts and sprites never leave your device.",
+    tab_t2i: "Text → Image",
+    tab_i2t: "Image → Text & Studio",
+    caption_lbl: "Prompt (English; trained word vocabulary)",
+    count: "Images",
+    steps: "Steps",
+    cfg: "Guidance (CFG)",
+    seed: "Seed (0 = random)",
+    cpu: "CPU only",
+    go: "Generate",
+    caption_all: "Caption all ↺",
+    results_title: "Generated sprites (16×16 RGBA)",
+    empty_grid: "Press Generate to synthesize 16×16 pixel-art sprites in your browser.",
+    png: "PNG",
+    tile_cap: "Caption ↺",
+    tile_edit: "Edit ✎",
+    unk: w => `Not in vocabulary: ${w.join(", ")} (mapped to <unk>). `,
+    trunc: "More than 12 words; extra words will be truncated. ",
+    presets_lbl: "Held-out test sprites (unseen during training — click to caption & edit)",
+    tool_brush: "Brush",
+    tool_eraser: "Eraser",
+    tool_fill: "Fill",
+    tool_pick: "Pick",
+    tool_mirror: "Mirror X",
+    tool_grid: "Grid",
+    undo: "Undo",
+    clear: "Clear",
+    upload_png: "Upload PNG",
+    download_png: "Save PNG",
+    drop_hint: "Draw directly on the 16×16 grid, drop an image here, or paste from clipboard (Ctrl/Cmd+V).",
+    pred_caption: "Predicted caption",
+    gt_prefix: "Held-out label: ",
+    temp_lbl: "Temperature (0 = greedy)",
+    auto_cap: "Auto-caption while drawing",
+    run_caption: "Caption",
+    gen_from_cap: "Generate from this caption →",
+    footer_note: "Zero server inference · MIT License",
+    loading_cfg: "Loading config, vocab & palette…",
+    downloading: (mb, tot, pct) => `Downloading fp16 weights (${mb} / ${tot} MB · ${pct}%)…`,
+    parsing: "Unpacking fp16 weights & compiling WebGPU shaders…",
+    ready_gpu: "Ready · WebGPU active",
+    ready_cpu: "Ready · CPU fallback (WebGPU unavailable)",
+    load_err: "Load failed: ",
+    step: (s, S) => `Step ${s}/${S}…`,
+    done_t2i: (dev, n, sec, per, steps, cfg, seed) =>
+      `${dev}: ${n} sprites in ${sec}s (${per} ms/sprite · ${steps} steps · CFG ${cfg} · seed ${seed})`,
+    cap_ms: ms => `${ms.toFixed(0)} ms · CPU`,
+    blank_canvas: "(empty canvas)",
+    err: "Error: ",
+    cached_tag: "cached locally",
+  },
+  zh: {
+    sub: "单个 18.9M 参数的像素空间 Mixture-of-Transformers（MoT）模型，同时支持 16×16 文生图与图生文。推理 100% 在本机浏览器通过 WebGPU 完成（不支持时自动退回 CPU），你的描述与图片不会上传到任何服务器。",
+    tab_t2i: "文生图 (T2I)",
+    tab_i2t: "图生文与像素画板 (I2T)",
+    caption_lbl: "英文描述（词级词表，训练中见过的词才会生效）",
+    count: "生成张数",
+    steps: "采样步数",
+    cfg: "引导强度 (CFG)",
+    seed: "随机种子（0 = 随机）",
+    cpu: "强制 CPU",
+    go: "生成",
+    caption_all: "全部图生文 ↺",
+    results_title: "生成结果（16×16 透明背景 PNG）",
+    empty_grid: "点击「生成」，在浏览器中直接合成 16×16 像素画精灵图。",
+    png: "PNG",
+    tile_cap: "图生文 ↺",
+    tile_edit: "编辑 ✎",
+    unk: w => `词表外词汇：${w.join("、")}（将按 <unk> 处理）。`,
+    trunc: "超过 12 个词，超出部分将被截断。",
+    presets_lbl: "留出测试集样例（训练未见过，点击一键图生文与编辑）",
+    tool_brush: "画笔",
+    tool_eraser: "橡皮",
+    tool_fill: "油漆桶",
+    tool_pick: "取色",
+    tool_mirror: "左右镜像",
+    tool_grid: "网格",
+    undo: "撤销",
+    clear: "清空",
+    upload_png: "上传图片",
+    download_png: "保存 PNG",
+    drop_hint: "可在 16×16 网格上直接作画，也可拖入图片或直接粘贴（Ctrl/Cmd+V）。",
+    pred_caption: "模型生成的描述",
+    gt_prefix: "留出集原标注：",
+    temp_lbl: "采样温度（0 = 贪心解码）",
+    auto_cap: "绘制时自动更新描述",
+    run_caption: "生成描述",
+    gen_from_cap: "用这条描述去文生图 →",
+    footer_note: "纯本地推理 · MIT 协议",
+    loading_cfg: "正在加载配置、词表与调色板…",
+    downloading: (mb, tot, pct) => `正在下载 fp16 权重（${mb} / ${tot} MB · ${pct}%）…`,
+    parsing: "正在解压 fp16 权重并编译 WebGPU 着色器…",
+    ready_gpu: "就绪 · WebGPU 已启用",
+    ready_cpu: "就绪 · CPU 模式（未检测到 WebGPU）",
+    load_err: "加载失败：",
+    step: (s, S) => `第 ${s}/${S} 步…`,
+    done_t2i: (dev, n, sec, per, steps, cfg, seed) =>
+      `${dev}：${n} 张共 ${sec} 秒（每张 ${per} ms · ${steps} 步 · CFG ${cfg} · 种子 ${seed}）`,
+    cap_ms: ms => `${ms.toFixed(0)} ms · CPU`,
+    blank_canvas: "（画布为空）",
+    err: "出错：",
+    cached_tag: "已本地缓存",
+  },
+};
+
+let LANG = "en";
+try { LANG = localStorage.getItem("omni_lang") || ((navigator.language || "").startsWith("zh") ? "zh" : "en"); } catch (e) {}
+const T = k => I18N[LANG][k];
+const $ = id => document.getElementById(id);
+
+// ==================== IEEE-754 FP16 LUT & SAFETENSORS LOADER ====================
+const F16_LUT = (() => {
+  const lut = new Float32Array(65536);
+  for (let h = 0; h < 65536; h++) {
+    const s = (h & 0x8000) ? -1 : 1;
+    const e = (h >> 10) & 0x1f;
+    const m = h & 0x03ff;
+    if (e === 0) lut[h] = s * (m / 1024) * Math.pow(2, -14);
+    else if (e === 31) lut[h] = m ? NaN : s * Infinity;
+    else lut[h] = s * (1 + m / 1024) * Math.pow(2, e - 15);
+  }
+  return lut;
+})();
+
+function decodeB64Uint16(s) {
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const dv = new DataView(bytes.buffer);
+  const out = new Uint16Array(bytes.length >>> 1);
+  for (let i = 0; i < out.length; i++) out[i] = dv.getUint16(i * 2, true);
+  return out;
+}
+
+function parseSafetensors(buf) {
+  const dv = new DataView(buf);
+  const headerLen = Number(dv.getBigUint64(0, true));
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, headerLen)));
+  const dataOffset = 8 + headerLen;
+  const P = {};
+  for (const [name, info] of Object.entries(header)) {
+    if (name === "__metadata__") continue;
+    const [s, e] = info.data_offsets;
+    const start = dataOffset + s;
+    const byteLen = e - s;
+    if (info.dtype === "F32") {
+      const n = byteLen >>> 2;
+      if ((start & 3) === 0) {
+        P[name] = new Float32Array(buf, start, n).slice();
+      } else {
+        const copy = new Uint8Array(buf, start, byteLen).slice();
+        P[name] = new Float32Array(copy.buffer);
+      }
+    } else if (info.dtype === "F16") {
+      const n = byteLen >>> 1;
+      let u16;
+      if ((start & 1) === 0) {
+        u16 = new Uint16Array(buf, start, n);
+      } else {
+        const copy = new Uint8Array(buf, start, byteLen).slice();
+        u16 = new Uint16Array(copy.buffer);
+      }
+      const f32 = new Float32Array(n);
+      for (let i = 0; i < n; i++) f32[i] = F16_LUT[u16[i]];
+      P[name] = f32;
+    } else {
+      throw new Error(`Unsupported dtype ${info.dtype} for ${name}`);
+    }
+  }
+  return P;
+}
+
+async function fetchCached(relPath, onProgress) {
+  const url = ASSET_BASE + relPath;
+  let cache = null;
+  try { if (typeof caches !== "undefined") cache = await caches.open(CACHE_NAME); } catch (e) {}
+  if (cache && !IS_LOCAL) {
+    const hit = await cache.match(url);
+    if (hit) return { buf: await hit.arrayBuffer(), fromCache: true };
+  }
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`${relPath}: HTTP ${resp.status}`);
+  const total = Number(resp.headers.get("content-length") || 0);
+  if (onProgress && resp.body && total > 0) {
+    const reader = resp.body.getReader();
+    const chunks = [];
+    let got = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.byteLength;
+      onProgress(got, total);
+    }
+    const merged = new Uint8Array(got);
+    let off = 0;
+    for (const c of chunks) { merged.set(c, off); off += c.byteLength; }
+    if (cache && !IS_LOCAL) {
+      try { await cache.put(url, new Response(merged.buffer, { headers: { "Content-Type": "application/octet-stream" } })); } catch (e) {}
+    }
+    return { buf: merged.buffer, fromCache: false };
+  }
+  const buf = await resp.arrayBuffer();
+  if (cache && !IS_LOCAL) {
+    try { await cache.put(url, new Response(buf.slice(0))); } catch (e) {}
+  }
+  return { buf, fromCache: false };
+}
+
+// ==================== MATH & CODEC ====================
+let CONFIG = null, VOCAB = null, INV_VOCAB = null, PAL_RGB = null, PALETTE = null;
+let MODEL = null, GPU_BB = null;
+
+function erf(x) {
+  const s = x < 0 ? -1 : 1;
+  const a = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * a);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
+  return s * y;
+}
+function gelu(x) { return 0.5 * x * (1 + erf(x * INV_SQRT2)); }
+function silu(x) { return x / (1 + Math.exp(-x)); }
+
+function sincos2d(grid, dim) {
+  const q = dim / 4, out = new Float32Array(grid * grid * dim);
+  for (let y = 0; y < grid; y++) {
+    for (let x = 0; x < grid; x++) {
+      const r = (y * grid + x) * dim;
+      for (let i = 0; i < q; i++) {
+        const om = 1 / Math.pow(10000, i / q);
+        out[r + i] = Math.sin(y * om);
+        out[r + q + i] = Math.cos(y * om);
+        out[r + 2 * q + i] = Math.sin(x * om);
+        out[r + 3 * q + i] = Math.cos(x * om);
+      }
+    }
+  }
+  return out;
+}
+
+function tokenizeT2I(caption) {
+  const ws = caption.toLowerCase().match(/[a-z0-9]+(?:[-'][a-z0-9]+)*/g) || [];
+  const ids = ws.slice(0, T2I_LEN).map(w => (w in VOCAB ? VOCAB[w] : UNK));
+  while (ids.length < T2I_LEN) ids.push(PAD);
+  return { ids, unknown: ws.filter(w => !(w in VOCAB)), truncated: ws.length > T2I_LEN };
+}
+
+function nullIds() {
+  const a = new Array(T2I_LEN).fill(PAD);
+  a[0] = NULL_ID;
+  return a;
+}
+
+function decodeCaptionTokens(ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    if (id === EOS || id === PAD) break;
+    if (id === BOS || id === NULL_ID) continue;
+    out.push(INV_VOCAB[id] || "<unk>");
+  }
+  return out;
+}
+
+function encodeTokensToTensor(toks) {
+  // Uint16Array/Int32Array [256] -> Float32Array [4 * 256] in [-1, 1]
+  const x = new Float32Array(1024);
+  for (let i = 0; i < 256; i++) {
+    const k = toks[i];
+    if (k === 0) {
+      x[i] = 0; x[256 + i] = 0; x[512 + i] = 0; x[768 + i] = -1;
+    } else {
+      const po = (k - 1) * 3;
+      x[i] = PALETTE[po];
+      x[256 + i] = PALETTE[po + 1];
+      x[512 + i] = PALETTE[po + 2];
+      x[768 + i] = 1;
+    }
+  }
+  return x;
+}
+
+function nearestPaletteIndex(r255, g255, b255) {
+  const r = r255 / 127.5 - 1, g = g255 / 127.5 - 1, b = b255 / 127.5 - 1;
+  let best = 1e9, bi = 0;
+  for (let k = 0; k < 4096; k++) {
+    const o = k * 3;
+    const dr = r - PALETTE[o], dg = g - PALETTE[o + 1], db = b - PALETTE[o + 2];
+    const d = dr * dr + dg * dg + db * db;
+    if (d < best) { best = d; bi = k; }
+  }
+  return bi + 1;
+}
+
+function snapTensorToTokens(z) {
+  const tok = new Uint16Array(256);
+  for (let i = 0; i < 256; i++) {
+    if (z[768 + i] < 0) { tok[i] = 0; continue; }
+    const r = z[i], g = z[256 + i], b = z[512 + i];
+    let best = 1e9, bi = 0;
+    for (let k = 0; k < 4096; k++) {
+      const o = k * 3;
+      const dr = r - PALETTE[o], dg = g - PALETTE[o + 1], db = b - PALETTE[o + 2];
+      const d = dr * dr + dg * dg + db * db;
+      if (d < best) { best = d; bi = k; }
+    }
+    tok[i] = bi + 1;
+  }
+  return tok;
+}
+
+function renderTokensToCanvas(tok, canvas) {
+  const ctx = canvas.getContext("2d");
+  const im = ctx.createImageData(16, 16);
+  const d = im.data;
+  for (let i = 0; i < 256; i++) {
+    const k = tok[i];
+    const o = i * 4;
+    if (k === 0) {
+      d[o] = 0; d[o + 1] = 0; d[o + 2] = 0; d[o + 3] = 0;
+    } else {
+      const po = k * 3;
+      d[o] = PAL_RGB[po]; d[o + 1] = PAL_RGB[po + 1]; d[o + 2] = PAL_RGB[po + 2]; d[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(im, 0, 0);
+}
+
+// ==================== CPU KERNELS (4x UNROLLED) ====================
+function linear(X, rows, K, W, b, M, out) {
+  const Y = out || new Float32Array(rows * M);
+  const k4 = K & ~3;
+  for (let r = 0; r < rows; r++) {
+    const xo = r * K, yo = r * M;
+    for (let o = 0; o < M; o++) {
+      const wo = o * K;
+      let s = b ? b[o] : 0;
+      let k = 0;
+      for (; k < k4; k += 4) {
+        s += X[xo + k] * W[wo + k]
+           + X[xo + k + 1] * W[wo + k + 1]
+           + X[xo + k + 2] * W[wo + k + 2]
+           + X[xo + k + 3] * W[wo + k + 3];
+      }
+      for (; k < K; k++) s += X[xo + k] * W[wo + k];
+      Y[yo + o] = s;
+    }
+  }
+  return Y;
+}
+
+function layerNorm(X, rows, D, g, b, out) {
+  const Y = out || new Float32Array(rows * D);
+  for (let r = 0; r < rows; r++) {
+    const o = r * D;
+    let mu = 0;
+    for (let i = 0; i < D; i++) mu += X[o + i];
+    mu /= D;
+    let v = 0;
+    for (let i = 0; i < D; i++) { const d = X[o + i] - mu; v += d * d; }
+    const inv = 1 / Math.sqrt(v / D + 1e-5);
+    if (g && b) {
+      for (let i = 0; i < D; i++) Y[o + i] = (X[o + i] - mu) * inv * g[i] + b[i];
+    } else {
+      for (let i = 0; i < D; i++) Y[o + i] = (X[o + i] - mu) * inv;
+    }
+  }
+  return Y;
+}
+
+function adaLayerNorm(X, rows, D, shift, scale, out) {
+  const Y = out || new Float32Array(rows * D);
+  for (let r = 0; r < rows; r++) {
+    const o = r * D;
+    let mu = 0;
+    for (let i = 0; i < D; i++) mu += X[o + i];
+    mu /= D;
+    let v = 0;
+    for (let i = 0; i < D; i++) { const d = X[o + i] - mu; v += d * d; }
+    const inv = 1 / Math.sqrt(v / D + 1e-5);
+    for (let i = 0; i < D; i++) Y[o + i] = (X[o + i] - mu) * inv * (1 + scale[i]) + shift[i];
+  }
+  return Y;
+}
+
+function rmsNormHeadsInPlace(buf, rows, stride, offset, H, hd, w) {
+  for (let r = 0; r < rows; r++) {
+    for (let h = 0; h < H; h++) {
+      const o = r * stride + offset + h * hd;
+      let sq = 0;
+      for (let c = 0; c < hd; c++) { const v = buf[o + c]; sq += v * v; }
+      const inv = 1 / Math.sqrt(sq / hd + 1e-6);
+      for (let c = 0; c < hd; c++) buf[o + c] = buf[o + c] * inv * w[c];
+    }
+  }
+}
+
+// ==================== MODEL SHARED HELPERS ====================
+function imageCond(m, t, taskId) {
+  const { D, P } = m;
+  const half = D >> 1;
+  const tf = new Float32Array(D);
+  for (let i = 0; i < half; i++) {
+    const a = t * 1000 * Math.exp(-Math.log(10000) * i / half);
+    tf[i] = Math.sin(a);
+    tf[half + i] = Math.cos(a);
+  }
+  const h = linear(tf, 1, D, P["time_mlp.0.weight"], P["time_mlp.0.bias"], D);
+  for (let i = 0; i < D; i++) h[i] = silu(h[i]);
+  const c = linear(h, 1, D, P["time_mlp.2.weight"], P["time_mlp.2.bias"], D);
+  const te = P["task_emb.weight"];
+  const to = taskId * D;
+  for (let i = 0; i < D; i++) c[i] += te[to + i];
+  return c;
+}
+
+function computeAllAdaMods(m, c) {
+  // Returns Float32Array(depth * 6 * D) plus final head [shift, scale] (2 * D)
+  const { D, depth, P } = m;
+  const cs = new Float32Array(D);
+  for (let i = 0; i < D; i++) cs[i] = silu(c[i]);
+  const mods = new Float32Array(depth * 6 * D);
+  for (let l = 0; l < depth; l++) {
+    const pre = `blocks.${l}.ada_i.1.`;
+    const row = linear(cs, 1, D, P[pre + "weight"], P[pre + "bias"], 6 * D);
+    mods.set(row, l * 6 * D);
+  }
+  const outMod = linear(cs, 1, D, P["ada_pix_out.1.weight"], P["ada_pix_out.1.bias"], 2 * D);
+  return { mods, outMod };
+}
+
+function embedImageBatch(m, zs) {
+  // zs: Array of Float32Array(1024), returns Float32Array(B * 64 * D)
+  const { D, p, G, pd, Npix, P, pixPos } = m;
+  const B = zs.length;
+  const patches = new Float32Array(B * Npix * pd);
+  for (let b = 0; b < B; b++) {
+    const z = zs[b], bo = b * Npix * pd;
+    for (let gy = 0; gy < G; gy++) {
+      for (let gx = 0; gx < G; gx++) {
+        const po = bo + (gy * G + gx) * pd;
+        for (let c = 0; c < 4; c++) {
+          for (let py = 0; py < p; py++) {
+            for (let px = 0; px < p; px++) {
+              patches[po + c * p * p + py * p + px] = z[c * 256 + (gy * p + py) * 16 + gx * p + px];
+            }
+          }
+        }
+      }
+    }
+  }
+  const X = linear(patches, B * Npix, pd, P["pix_in.weight"], P["pix_in.bias"], D);
+  for (let b = 0; b < B; b++) {
+    const bo = b * Npix * D;
+    for (let i = 0; i < Npix * D; i++) X[bo + i] += pixPos[i];
+  }
+  return X;
+}
+
+function pixHeadBatch(m, X, B, outMod) {
+  const { D, p, G, pd, Npix, P } = m;
+  const shift = outMod.subarray(0, D), scale = outMod.subarray(D, 2 * D);
+  const H = adaLayerNorm(X, B * Npix, D, shift, scale);
+  const Y = linear(H, B * Npix, D, P["pix_out.weight"], P["pix_out.bias"], pd);
+  const outs = [];
+  for (let b = 0; b < B; b++) {
+    const z = new Float32Array(1024), bo = b * Npix * pd;
+    for (let gy = 0; gy < G; gy++) {
+      for (let gx = 0; gx < G; gx++) {
+        const po = bo + (gy * G + gx) * pd;
+        for (let c = 0; c < 4; c++) {
+          for (let py = 0; py < p; py++) {
+            for (let px = 0; px < p; px++) {
+              z[c * 256 + (gy * p + py) * 16 + gx * p + px] = Y[po + c * p * p + py * p + px];
+            }
+          }
+        }
+      }
+    }
+    outs.push(z);
+  }
+  return outs;
+}
+
+// ==================== T2I TEXT KV ENCODER (CPU, < 2 ms) ====================
+function encodeSingleTextKV(m, ids) {
+  // ids: length 12 -> returns Array(depth) of { K: Float32Array(H*12*hd), V: Float32Array(H*12*hd) }
+  const { D, depth, H, hd, F, P } = m;
+  const N = T2I_LEN;
+  const hT = new Float32Array(N * D);
+  const emb = P["text_emb.weight"], pos = P["txt_pos"];
+  for (let i = 0; i < N; i++) {
+    const eo = ids[i] * D, po = i * D;
+    for (let d = 0; d < D; d++) hT[po + d] = emb[eo + d] + pos[po + d];
+  }
+  const norm = new Float32Array(N * D);
+  const qkv = new Float32Array(N * 3 * D);
+  const att = new Float32Array(N * D);
+  const ff = new Float32Array(N * F);
+  const tmp = new Float32Array(N * D);
+  const sc = new Float32Array(N);
+  const invSqrtHd = 1 / Math.sqrt(hd);
+  const cache = [];
+
+  for (let l = 0; l < depth; l++) {
+    const pre = `blocks.${l}.`;
+    layerNorm(hT, N, D, P[pre + "norm_t1.weight"], P[pre + "norm_t1.bias"], norm);
+    linear(norm, N, D, P[pre + "qkv_t.weight"], P[pre + "qkv_t.bias"], 3 * D, qkv);
+    rmsNormHeadsInPlace(qkv, N, 3 * D, 0, H, hd, P[pre + "q_norm_t.weight"]);
+    rmsNormHeadsInPlace(qkv, N, 3 * D, D, H, hd, P[pre + "k_norm_t.weight"]);
+
+    // Pack K, V as [H, N, hd]
+    const K = new Float32Array(H * N * hd);
+    const V = new Float32Array(H * N * hd);
+    for (let h = 0; h < H; h++) {
+      for (let i = 0; i < N; i++) {
+        const ko = i * 3 * D + D + h * hd;
+        const vo = i * 3 * D + 2 * D + h * hd;
+        const dst = (h * N + i) * hd;
+        for (let c = 0; c < hd; c++) { K[dst + c] = qkv[ko + c]; V[dst + c] = qkv[vo + c]; }
+      }
+    }
+    cache.push({ K, V });
+    if (l === depth - 1) break;
+
+    for (let h = 0; h < H; h++) {
+      for (let i = 0; i < N; i++) {
+        const qo = i * 3 * D + h * hd;
+        let mx = -Infinity;
+        for (let j = 0; j < N; j++) {
+          const ko = (h * N + j) * hd;
+          let dot = 0;
+          for (let c = 0; c < hd; c++) dot += qkv[qo + c] * K[ko + c];
+          const s = dot * invSqrtHd;
+          sc[j] = s;
+          if (s > mx) mx = s;
+        }
+        let sum = 0;
+        for (let j = 0; j < N; j++) { sc[j] = Math.exp(sc[j] - mx); sum += sc[j]; }
+        const oo = i * D + h * hd;
+        for (let c = 0; c < hd; c++) att[oo + c] = 0;
+        const inv = 1 / sum;
+        for (let j = 0; j < N; j++) {
+          const w = sc[j] * inv, vo = (h * N + j) * hd;
+          for (let c = 0; c < hd; c++) att[oo + c] += w * V[vo + c];
+        }
+      }
+    }
+    linear(att, N, D, P[pre + "proj_t.weight"], P[pre + "proj_t.bias"], D, tmp);
+    for (let i = 0; i < N * D; i++) hT[i] += tmp[i];
+    layerNorm(hT, N, D, P[pre + "norm_t2.weight"], P[pre + "norm_t2.bias"], norm);
+    linear(norm, N, D, P[pre + "fc1_t.weight"], P[pre + "fc1_t.bias"], F, ff);
+    for (let i = 0; i < N * F; i++) ff[i] = gelu(ff[i]);
+    linear(ff, N, F, P[pre + "fc2_t.weight"], P[pre + "fc2_t.bias"], D, tmp);
+    for (let i = 0; i < N * D; i++) hT[i] += tmp[i];
+  }
+  return cache;
+}
+
+function packTextKVBatch(m, idsList) {
+  // Deduplicate identical prompt ID arrays, then pack into [depth, B * H * 12 * hd] for both K and V
+  const { depth, H, hd } = m;
+  const B = idsList.length;
+  const memo = new Map();
+  const perItem = idsList.map(ids => {
+    const key = ids.join(",");
+    if (!memo.has(key)) memo.set(key, encodeSingleTextKV(m, ids));
+    return memo.get(key);
+  });
+  const perSample = H * T2I_LEN * hd;
+  const layerElems = B * perSample;
+  const packed = new Float32Array(2 * depth * layerElems); // [K_layers..., V_layers...]
+  const vBase = depth * layerElems;
+  for (let l = 0; l < depth; l++) {
+    for (let b = 0; b < B; b++) {
+      packed.set(perItem[b][l].K, l * layerElems + b * perSample);
+      packed.set(perItem[b][l].V, vBase + l * layerElems + b * perSample);
+    }
+  }
+  return { packed, layerElems, vBase, perItem };
+}
+
+// ==================== T2I IMAGE BACKBONE: CPU FALLBACK ====================
+function imageBlocksCPU(m, X, B, mods, kvPack) {
+  const { D, depth, H, hd, F, Npix, P } = m;
+  const R = B * Npix, Nkv = T2I_LEN + Npix;
+  const h = new Float32Array(R * D);
+  const qkv = new Float32Array(R * 3 * D);
+  const att = new Float32Array(R * D);
+  const f = new Float32Array(R * F);
+  const tmp = new Float32Array(R * D);
+  const sc = new Float32Array(Nkv);
+  const invSqrtHd = 1 / Math.sqrt(hd);
+  const kStride = 3 * D;
+
+  for (let l = 0; l < depth; l++) {
+    const pre = `blocks.${l}.`;
+    const mo = l * 6 * D;
+    const shift1 = mods.subarray(mo, mo + D);
+    const scale1 = mods.subarray(mo + D, mo + 2 * D);
+    const gate1 = mods.subarray(mo + 2 * D, mo + 3 * D);
+    const shift2 = mods.subarray(mo + 3 * D, mo + 4 * D);
+    const scale2 = mods.subarray(mo + 4 * D, mo + 5 * D);
+    const gate2 = mods.subarray(mo + 5 * D, mo + 6 * D);
+
+    adaLayerNorm(X, R, D, shift1, scale1, h);
+    linear(h, R, D, P[pre + "qkv_i.weight"], P[pre + "qkv_i.bias"], 3 * D, qkv);
+    rmsNormHeadsInPlace(qkv, R, kStride, 0, H, hd, P[pre + "q_norm_i.weight"]);
+    rmsNormHeadsInPlace(qkv, R, kStride, D, H, hd, P[pre + "k_norm_i.weight"]);
+
+    for (let b = 0; b < B; b++) {
+      const tk = kvPack.perItem[b][l].K;
+      const tv = kvPack.perItem[b][l].V;
+      for (let hh = 0; hh < H; hh++) {
+        for (let i = 0; i < Npix; i++) {
+          const qo = (b * Npix + i) * kStride + hh * hd;
+          let mx = -Infinity;
+          for (let j = 0; j < T2I_LEN; j++) {
+            const ko = (hh * T2I_LEN + j) * hd;
+            let dot = 0;
+            for (let c = 0; c < hd; c++) dot += qkv[qo + c] * tk[ko + c];
+            const s = dot * invSqrtHd;
+            sc[j] = s; if (s > mx) mx = s;
+          }
+          for (let j = 0; j < Npix; j++) {
+            const ko = (b * Npix + j) * kStride + D + hh * hd;
+            let dot = 0;
+            for (let c = 0; c < hd; c++) dot += qkv[qo + c] * qkv[ko + c];
+            const s = dot * invSqrtHd;
+            sc[T2I_LEN + j] = s; if (s > mx) mx = s;
+          }
+          let sum = 0;
+          for (let j = 0; j < Nkv; j++) { sc[j] = Math.exp(sc[j] - mx); sum += sc[j]; }
+          const inv = 1 / sum;
+          const oo = (b * Npix + i) * D + hh * hd;
+          for (let c = 0; c < hd; c++) att[oo + c] = 0;
+          for (let j = 0; j < T2I_LEN; j++) {
+            const w = sc[j] * inv, vo = (hh * T2I_LEN + j) * hd;
+            for (let c = 0; c < hd; c++) att[oo + c] += w * tv[vo + c];
+          }
+          for (let j = 0; j < Npix; j++) {
+            const w = sc[T2I_LEN + j] * inv, vo = (b * Npix + j) * kStride + 2 * D + hh * hd;
+            for (let c = 0; c < hd; c++) att[oo + c] += w * qkv[vo + c];
+          }
+        }
+      }
+    }
+
+    linear(att, R, D, P[pre + "proj_i.weight"], P[pre + "proj_i.bias"], D, tmp);
+    for (let r = 0; r < R; r++) {
+      const o = r * D;
+      for (let d = 0; d < D; d++) X[o + d] += gate1[d] * tmp[o + d];
+    }
+    adaLayerNorm(X, R, D, shift2, scale2, h);
+    linear(h, R, D, P[pre + "fc1_i.weight"], P[pre + "fc1_i.bias"], F, f);
+    for (let i = 0; i < R * F; i++) f[i] = gelu(f[i]);
+    linear(f, R, F, P[pre + "fc2_i.weight"], P[pre + "fc2_i.bias"], D, tmp);
+    for (let r = 0; r < R; r++) {
+      const o = r * D;
+      for (let d = 0; d < D; d++) X[o + d] += gate2[d] * tmp[o + d];
+    }
+  }
+  return X;
+}
+
+// ==================== T2I IMAGE BACKBONE: WEBGPU COMPUTE SHADERS ====================
+const WGSL_MM = `
+struct P {
+  rows: u32, K: u32, M: u32, flags: u32,
+  sx: u32, sw: u32, sy: u32, H: u32,
+  xO: u32, xB: u32, xH: u32, wO: u32,
+  wB: u32, wH: u32, yO: u32, yB: u32,
+  yH: u32, scale: f32, p0: u32, p1: u32
+};
+@group(0) @binding(0) var<uniform> p: P;
+@group(0) @binding(1) var<storage, read> X: array<f32>;
+@group(0) @binding(2) var<storage, read> W: array<f32>;
+@group(0) @binding(3) var<storage, read> Bv: array<f32>;
+@group(0) @binding(4) var<storage, read_write> Y: array<f32>;
+var<workgroup> As: array<f32, 1024>;
+var<workgroup> Bs: array<f32, 1024>;
+
+fn exact_gelu(x: f32) -> f32 {
+  let z = x * 0.7071067811865476;
+  let s = select(1.0, -1.0, z < 0.0);
+  let a = abs(z);
+  let t = 1.0 / (1.0 + 0.3275911 * a);
+  let poly = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+  let erf_v = s * (1.0 - poly * exp(-a * a));
+  return 0.5 * x * (1.0 + erf_v);
+}
+
+@compute @workgroup_size(16, 16)
+fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u) {
+  let b = wg.z / p.H;
+  let h = wg.z % p.H;
+  let xo = p.xO + b * p.xB + h * p.xH;
+  let wo = p.wO + b * p.wB + h * p.wH;
+  let yo = p.yO + b * p.yB + h * p.yH;
+  let r0 = wg.y * 64u;
+  let o0 = wg.x * 64u;
+  let tid = l.y * 16u + l.x;
+  let tw = (p.flags & 8u) != 0u;
+  var acc: array<f32, 16>;
+  for (var k0 = 0u; k0 < p.K; k0 += 16u) {
+    for (var e = 0u; e < 4u; e++) {
+      let idx = tid + e * 256u;
+      let rr = idx / 16u;
+      let kk = idx % 16u;
+      let gk = k0 + kk;
+      var v = 0.0;
+      let gr = r0 + rr;
+      if (gr < p.rows && gk < p.K) { v = X[xo + gr * p.sx + gk]; }
+      As[idx] = v;
+      var w = 0.0;
+      let gc = o0 + rr;
+      if (gc < p.M && gk < p.K) {
+        if (tw) { w = W[wo + gk * p.sw + gc]; } else { w = W[wo + gc * p.sw + gk]; }
+      }
+      Bs[idx] = w;
+    }
+    workgroupBarrier();
+    for (var kk = 0u; kk < 16u; kk++) {
+      let a0 = As[(l.y * 4u) * 16u + kk];
+      let a1 = As[(l.y * 4u + 1u) * 16u + kk];
+      let a2 = As[(l.y * 4u + 2u) * 16u + kk];
+      let a3 = As[(l.y * 4u + 3u) * 16u + kk];
+      let b0 = Bs[(l.x * 4u) * 16u + kk];
+      let b1 = Bs[(l.x * 4u + 1u) * 16u + kk];
+      let b2 = Bs[(l.x * 4u + 2u) * 16u + kk];
+      let b3 = Bs[(l.x * 4u + 3u) * 16u + kk];
+      acc[0] += a0 * b0; acc[1] += a0 * b1; acc[2] += a0 * b2; acc[3] += a0 * b3;
+      acc[4] += a1 * b0; acc[5] += a1 * b1; acc[6] += a1 * b2; acc[7] += a1 * b3;
+      acc[8] += a2 * b0; acc[9] += a2 * b1; acc[10] += a2 * b2; acc[11] += a2 * b3;
+      acc[12] += a3 * b0; acc[13] += a3 * b1; acc[14] += a3 * b2; acc[15] += a3 * b3;
+    }
+    workgroupBarrier();
+  }
+  for (var i = 0u; i < 4u; i++) {
+    let r = r0 + l.y * 4u + i;
+    if (r >= p.rows) { continue; }
+    for (var j = 0u; j < 4u; j++) {
+      let o = o0 + l.x * 4u + j;
+      if (o >= p.M) { continue; }
+      var y = acc[i * 4u + j] * p.scale;
+      if ((p.flags & 4u) != 0u) { y += Bv[o]; }
+      if ((p.flags & 1u) != 0u) { y = exact_gelu(y); }
+      let idx = yo + r * p.sy + o;
+      if ((p.flags & 2u) != 0u) { Y[idx] = Y[idx] + y; } else { Y[idx] = y; }
+    }
+  }
+}`;
+
+const WGSL_ADALN = `
+struct P { rows: u32, D: u32, shiftOff: u32, scaleOff: u32 };
+@group(0) @binding(0) var<uniform> p: P;
+@group(0) @binding(1) var<storage, read> X: array<f32>;
+@group(0) @binding(2) var<storage, read> Mods: array<f32>;
+@group(0) @binding(3) var<storage, read_write> Y: array<f32>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) g: vec3u) {
+  let r = g.x;
+  if (r >= p.rows) { return; }
+  let o = r * p.D;
+  var mu = 0.0;
+  for (var i = 0u; i < p.D; i++) { mu += X[o + i]; }
+  mu = mu / f32(p.D);
+  var v = 0.0;
+  for (var i = 0u; i < p.D; i++) { let d = X[o + i] - mu; v += d * d; }
+  let inv = 1.0 / sqrt(v / f32(p.D) + 1e-5);
+  for (var i = 0u; i < p.D; i++) {
+    Y[o + i] = (X[o + i] - mu) * inv * (1.0 + Mods[p.scaleOff + i]) + Mods[p.shiftOff + i];
+  }
+}`;
+
+const WGSL_QKNORM_PACK = `
+struct P { B: u32, H: u32, Npix: u32, Nt: u32, hd: u32, D: u32, kOff: u32, vOff: u32 };
+@group(0) @binding(0) var<uniform> p: P;
+@group(0) @binding(1) var<storage, read> QKV: array<f32>;
+@group(0) @binding(2) var<storage, read> QKw: array<f32>;
+@group(0) @binding(3) var<storage, read> TKV: array<f32>;
+@group(0) @binding(4) var<storage, read_write> Qbuf: array<f32>;
+@group(0) @binding(5) var<storage, read_write> Kall: array<f32>;
+@group(0) @binding(6) var<storage, read_write> Vall: array<f32>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) g: vec3u) {
+  let Nkv = p.Nt + p.Npix;
+  let total = p.B * p.H * Nkv;
+  let idx = g.x;
+  if (idx >= total) { return; }
+  let bh = idx / Nkv;
+  let j = idx % Nkv;
+  let b = bh / p.H;
+  let h = bh % p.H;
+  let kvDst = (bh * Nkv + j) * p.hd;
+  if (j < p.Nt) {
+    let tBase = (bh * p.Nt + j) * p.hd;
+    for (var c = 0u; c < p.hd; c++) {
+      Kall[kvDst + c] = TKV[p.kOff + tBase + c];
+      Vall[kvDst + c] = TKV[p.vOff + tBase + c];
+    }
+  } else {
+    let i = j - p.Nt;
+    let qBase = (b * p.Npix + i) * 3u * p.D + h * p.hd;
+    let kBase = qBase + p.D;
+    let vBase = qBase + 2u * p.D;
+    var sqQ = 0.0;
+    var sqK = 0.0;
+    for (var c = 0u; c < p.hd; c++) {
+      let qv = QKV[qBase + c];
+      let kv = QKV[kBase + c];
+      sqQ += qv * qv;
+      sqK += kv * kv;
+    }
+    let invQ = inverseSqrt(sqQ / f32(p.hd) + 1e-6);
+    let invK = inverseSqrt(sqK / f32(p.hd) + 1e-6);
+    let qDst = (bh * p.Npix + i) * p.hd;
+    for (var c = 0u; c < p.hd; c++) {
+      Qbuf[qDst + c] = QKV[qBase + c] * invQ * QKw[c];
+      Kall[kvDst + c] = QKV[kBase + c] * invK * QKw[p.hd + c];
+      Vall[kvDst + c] = QKV[vBase + c];
+    }
+  }
+}`;
+
+const WGSL_SOFTMAX = `
+struct P { rows: u32, N: u32, a: u32, b: u32 };
+@group(0) @binding(0) var<uniform> p: P;
+@group(0) @binding(1) var<storage, read_write> S: array<f32>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) g: vec3u) {
+  let r = g.y * 65535u * 64u + g.x;
+  if (r >= p.rows) { return; }
+  let o = r * p.N;
+  var m = -1e30;
+  for (var j = 0u; j < p.N; j++) { m = max(m, S[o + j]); }
+  var s = 0.0;
+  for (var j = 0u; j < p.N; j++) { let e = exp(S[o + j] - m); S[o + j] = e; s += e; }
+  let inv = 1.0 / s;
+  for (var j = 0u; j < p.N; j++) { S[o + j] = S[o + j] * inv; }
+}`;
+
+const WGSL_GATE_ADD = `
+struct P { total: u32, D: u32, gateOff: u32, pad: u32 };
+@group(0) @binding(0) var<uniform> p: P;
+@group(0) @binding(1) var<storage, read> H: array<f32>;
+@group(0) @binding(2) var<storage, read> Mods: array<f32>;
+@group(0) @binding(3) var<storage, read_write> X: array<f32>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) g: vec3u) {
+  let idx = g.x;
+  if (idx >= p.total) { return; }
+  let d = idx % p.D;
+  X[idx] = X[idx] + Mods[p.gateOff + d] * H[idx];
+}`;
+
+class GPUBackbone {
+  static async create(m) {
+    if (!navigator.gpu) return null;
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) return null;
+    const dev = await adapter.requestDevice({
+      requiredLimits: {
+        maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 1 << 29),
+        maxBufferSize: Math.min(adapter.limits.maxBufferSize, 1 << 29),
+      },
+    });
+    return new GPUBackbone(dev, m);
+  }
+  constructor(dev, m) {
+    this.dev = dev;
+    this.m = m;
+    this.cache = new Map();
+    const mk = code => dev.createComputePipeline({
+      layout: "auto",
+      compute: { module: dev.createShaderModule({ code }), entryPoint: "main" },
+    });
+    this.pMM = mk(WGSL_MM);
+    this.pAda = mk(WGSL_ADALN);
+    this.pPack = mk(WGSL_QKNORM_PACK);
+    this.pSM = mk(WGSL_SOFTMAX);
+    this.pGate = mk(WGSL_GATE_ADD);
+    this.dummy = this.buf(new Float32Array(4), GPUBufferUsage.STORAGE);
+    this.W = {};
+    this.QKw = [];
+    for (let l = 0; l < m.depth; l++) {
+      const pre = `blocks.${l}.`;
+      for (const name of ["qkv_i.weight", "qkv_i.bias", "proj_i.weight", "proj_i.bias", "fc1_i.weight", "fc1_i.bias", "fc2_i.weight", "fc2_i.bias"]) {
+        this.W[pre + name] = this.buf(m.P[pre + name], GPUBufferUsage.STORAGE);
+      }
+      const qkw = new Float32Array(2 * m.hd);
+      qkw.set(m.P[pre + "q_norm_i.weight"], 0);
+      qkw.set(m.P[pre + "k_norm_i.weight"], m.hd);
+      this.QKw.push(this.buf(qkw, GPUBufferUsage.STORAGE));
+    }
+    this.modsBuf = dev.createBuffer({
+      size: m.depth * 6 * m.D * 4,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+  }
+  buf(data, usage) {
+    const b = this.dev.createBuffer({
+      size: Math.max(16, data.byteLength),
+      usage: usage | GPUBufferUsage.COPY_DST,
+    });
+    this.dev.queue.writeBuffer(b, 0, data);
+    return b;
+  }
+  uni(a) { return this.buf(new Uint32Array(a), GPUBufferUsage.UNIFORM); }
+  plan(B) {
+    if (this.cache.has(B)) return this.cache.get(B);
+    const m = this.m, { D, depth, H, hd, F, Npix } = m;
+    const R = B * Npix, Nkv = T2I_LEN + Npix;
+    const dev = this.dev, S = GPUBufferUsage.STORAGE;
+    const mkb = n => dev.createBuffer({ size: Math.max(16, n * 4), usage: S | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
+
+    const x = mkb(R * D);
+    const h = mkb(R * D);
+    const qkv = mkb(R * 3 * D);
+    const qbuf = mkb(B * H * Npix * hd);
+    const kall = mkb(B * H * Nkv * hd);
+    const vall = mkb(B * H * Nkv * hd);
+    const sc = mkb(B * H * Npix * Nkv);
+    const att = mkb(R * D);
+    const f = mkb(R * F);
+    const tkvElems = 2 * depth * B * H * T2I_LEN * hd;
+    const tkv = mkb(tkvElems);
+    const read = dev.createBuffer({ size: R * D * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+
+    const bg = (pipe, entries) => dev.createBindGroup({
+      layout: pipe.getBindGroupLayout(0),
+      entries: entries.map(([binding, buffer]) => ({ binding, resource: { buffer } })),
+    });
+    const mm = (X, W, bias, Y, o) => {
+      const u = new ArrayBuffer(80), U = new Uint32Array(u), Fv = new Float32Array(u);
+      const flags = (o.gelu ? 1 : 0) | (o.acc ? 2 : 0) | (bias ? 4 : 0) | (o.tw ? 8 : 0);
+      U.set([
+        o.rows, o.K, o.M, flags,
+        o.sx, o.sw, o.sy, o.H || 1,
+        o.xO || 0, o.xB || 0, o.xH || 0, o.wO || 0,
+        o.wB || 0, o.wH || 0, o.yO || 0, o.yB || 0,
+        o.yH || 0,
+      ]);
+      Fv[17] = o.scale || 1;
+      return {
+        pipe: this.pMM,
+        bg: bg(this.pMM, [[0, this.buf(u, GPUBufferUsage.UNIFORM)], [1, X], [2, W], [3, bias || this.dummy], [4, Y]]),
+        wg: [Math.ceil(o.M / 64), Math.ceil(o.rows / 64), o.Z || 1],
+      };
+    };
+    const lin = (X, W, b, Y, K, M, extra) => mm(X, W, b, Y, { rows: R, K, M, sx: K, sw: K, sy: M, ...extra });
+    const ada = (X, shiftOff, scaleOff, Y) => ({
+      pipe: this.pAda,
+      bg: bg(this.pAda, [[0, this.uni([R, D, shiftOff, scaleOff])], [1, X], [2, this.modsBuf], [3, Y]]),
+      wg: [Math.ceil(R / 64), 1, 1],
+    });
+    const gateAdd = (Hbuf, gateOff, Xbuf) => ({
+      pipe: this.pGate,
+      bg: bg(this.pGate, [[0, this.uni([R * D, D, gateOff, 0])], [1, Hbuf], [2, this.modsBuf], [3, Xbuf]]),
+      wg: [Math.ceil((R * D) / 64), 1, 1],
+    });
+
+    const layerElems = B * H * T2I_LEN * hd;
+    const vBase = depth * layerElems;
+    const smRows = B * H * Npix;
+    const softmax = {
+      pipe: this.pSM,
+      bg: bg(this.pSM, [[0, this.uni([smRows, Nkv, 0, 0])], [1, sc]]),
+      wg: [Math.min(65535, Math.ceil(smRows / 64)), Math.ceil(smRows / 64 / 65535), 1],
+    };
+    const qk = mm(qbuf, kall, null, sc, {
+      rows: Npix, K: hd, M: Nkv, sx: hd, sw: hd, sy: Nkv,
+      H, Z: B * H,
+      xB: H * Npix * hd, xH: Npix * hd,
+      wB: H * Nkv * hd, wH: Nkv * hd,
+      yB: H * Npix * Nkv, yH: Npix * Nkv,
+      scale: 1 / Math.sqrt(hd),
+    });
+    const pv = mm(sc, vall, null, att, {
+      rows: Npix, K: Nkv, M: hd, sx: Nkv, sw: hd, sy: D,
+      H, Z: B * H, tw: true,
+      xB: H * Npix * Nkv, xH: Npix * Nkv,
+      wB: H * Nkv * hd, wH: Nkv * hd,
+      yB: Npix * D, yH: hd,
+    });
+
+    const ops = [];
+    for (let l = 0; l < depth; l++) {
+      const pre = `blocks.${l}.`;
+      const mo = l * 6 * D;
+      ops.push(ada(x, mo, mo + D, h));
+      ops.push(lin(h, this.W[pre + "qkv_i.weight"], this.W[pre + "qkv_i.bias"], qkv, D, 3 * D));
+      ops.push({
+        pipe: this.pPack,
+        bg: bg(this.pPack, [
+          [0, this.uni([B, H, Npix, T2I_LEN, hd, D, l * layerElems, vBase + l * layerElems])],
+          [1, qkv], [2, this.QKw[l]], [3, tkv], [4, qbuf], [5, kall], [6, vall],
+        ]),
+        wg: [Math.ceil((B * H * Nkv) / 64), 1, 1],
+      });
+      ops.push(qk, softmax, pv);
+      ops.push(lin(att, this.W[pre + "proj_i.weight"], this.W[pre + "proj_i.bias"], h, D, D));
+      ops.push(gateAdd(h, mo + 2 * D, x));
+      ops.push(ada(x, mo + 3 * D, mo + 4 * D, h));
+      ops.push(lin(h, this.W[pre + "fc1_i.weight"], this.W[pre + "fc1_i.bias"], f, D, F, { gelu: true }));
+      ops.push(lin(f, this.W[pre + "fc2_i.weight"], this.W[pre + "fc2_i.bias"], h, F, D));
+      ops.push(gateAdd(h, mo + 5 * D, x));
+    }
+
+    const pl = { x, tkv, read, ops, bytes: R * D * 4 };
+    this.cache.set(B, pl);
+    return pl;
+  }
+  uploadTextKV(B, packed) {
+    const pl = this.plan(B);
+    this.dev.queue.writeBuffer(pl.tkv, 0, packed);
+  }
+  async run(X, B, mods) {
+    const pl = this.plan(B), dev = this.dev;
+    dev.queue.writeBuffer(pl.x, 0, X);
+    dev.queue.writeBuffer(this.modsBuf, 0, mods);
+    const enc = dev.createCommandEncoder();
+    const pass = enc.beginComputePass();
+    for (const op of pl.ops) {
+      pass.setPipeline(op.pipe);
+      pass.setBindGroup(0, op.bg);
+      pass.dispatchWorkgroups(op.wg[0], op.wg[1], op.wg[2]);
+    }
+    pass.end();
+    enc.copyBufferToBuffer(pl.x, 0, pl.read, 0, pl.bytes);
+    dev.queue.submit([enc.finish()]);
+    await pl.read.mapAsync(GPUMapMode.READ);
+    const out = new Float32Array(pl.read.getMappedRange().slice(0));
+    pl.read.unmap();
+    return out;
+  }
+}
+
+// ==================== T2I FORWARD & FLOW-MATCHING SAMPLER ====================
+async function forwardT2I(m, gpu, zs, t, kvPack) {
+  const B = zs.length;
+  const X = embedImageBatch(m, zs);
+  const c = imageCond(m, t, TASK_T2I);
+  const { mods, outMod } = computeAllAdaMods(m, c);
+  const Y = gpu ? await gpu.run(X, B, mods) : imageBlocksCPU(m, X, B, mods, kvPack);
+  return pixHeadBatch(m, Y, B, outMod);
+}
+
+function timeGrid(steps, tStop) {
+  if (tStop > 0) {
+    if (steps === 1) return [1, 0];
+    const a = [];
+    for (let i = 0; i < steps; i++) a.push(1 + (tStop - 1) * i / (steps - 1));
+    a.push(0);
+    return a;
+  }
+  const a = [];
+  for (let i = 0; i <= steps; i++) a.push(1 - i / steps);
+  return a;
+}
+
+async function generateT2I(m, gpu, idsList, noises, steps, cfg, cfgA, tStop, onStep) {
+  const n = idsList.length;
+  const useCfg = cfg !== 1 || cfgA !== 1;
+  const allIds = useCfg ? idsList.concat(new Array(n).fill(nullIds())) : idsList;
+  const kvPack = packTextKVBatch(m, allIds);
+  if (gpu) gpu.uploadTextKV(allIds.length, kvPack.packed);
+
+  const zs = noises.map(z => Float32Array.from(z));
+  const ts = timeGrid(steps, tStop);
+  for (let s = 0; s < ts.length - 1; s++) {
+    const t = ts[s], tn = ts[s + 1];
+    const out = await forwardT2I(m, gpu, useCfg ? zs.concat(zs) : zs, t, kvPack);
+    const r = tn / t;
+    for (let b = 0; b < n; b++) {
+      const xc = out[b], z = zs[b], xu = useCfg ? out[n + b] : null;
+      for (let i = 0; i < 1024; i++) {
+        const x0 = useCfg ? xu[i] + (i < 768 ? cfg : cfgA) * (xc[i] - xu[i]) : xc[i];
+        z[i] = r * z[i] + (1 - r) * x0;
+      }
+    }
+    if (onStep) await onStep(s + 1, ts.length - 1);
+  }
+  return zs.map(snapTensorToTokens);
+}
+
+function mulberry32(a) {
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function gaussNoise(seed, n) {
+  const rnd = mulberry32(seed), out = [];
+  for (let k = 0; k < n; k++) {
+    const z = new Float32Array(1024);
+    for (let i = 0; i < 1024; i += 2) {
+      const u = Math.max(rnd(), 1e-12), v = rnd(), r = Math.sqrt(-2 * Math.log(u));
+      z[i] = r * Math.cos(2 * Math.PI * v);
+      z[i + 1] = r * Math.sin(2 * Math.PI * v);
+    }
+    out.push(z);
+  }
+  return out;
+}
+
+// ==================== I2T VISUAL ENCODER & INCREMENTAL DECODER ====================
+function encodeImageKV(m, xTensor) {
+  const { D, depth, H, hd, F, Npix, P } = m;
+  const X = embedImageBatch(m, [xTensor]); // [64, D]
+  const c = imageCond(m, 0.0, TASK_I2T);
+  const { mods } = computeAllAdaMods(m, c);
+
+  const h = new Float32Array(Npix * D);
+  const qkv = new Float32Array(Npix * 3 * D);
+  const att = new Float32Array(Npix * D);
+  const ff = new Float32Array(Npix * F);
+  const tmp = new Float32Array(Npix * D);
+  const sc = new Float32Array(Npix);
+  const invSqrtHd = 1 / Math.sqrt(hd);
+  const visKV = [];
+
+  for (let l = 0; l < depth; l++) {
+    const pre = `blocks.${l}.`;
+    const mo = l * 6 * D;
+    const shift1 = mods.subarray(mo, mo + D);
+    const scale1 = mods.subarray(mo + D, mo + 2 * D);
+    const gate1 = mods.subarray(mo + 2 * D, mo + 3 * D);
+    const shift2 = mods.subarray(mo + 3 * D, mo + 4 * D);
+    const scale2 = mods.subarray(mo + 4 * D, mo + 5 * D);
+    const gate2 = mods.subarray(mo + 5 * D, mo + 6 * D);
+
+    adaLayerNorm(X, Npix, D, shift1, scale1, h);
+    linear(h, Npix, D, P[pre + "qkv_i.weight"], P[pre + "qkv_i.bias"], 3 * D, qkv);
+    rmsNormHeadsInPlace(qkv, Npix, 3 * D, 0, H, hd, P[pre + "q_norm_i.weight"]);
+    rmsNormHeadsInPlace(qkv, Npix, 3 * D, D, H, hd, P[pre + "k_norm_i.weight"]);
+
+    const K = new Float32Array(H * Npix * hd);
+    const V = new Float32Array(H * Npix * hd);
+    for (let hh = 0; hh < H; hh++) {
+      for (let i = 0; i < Npix; i++) {
+        const ko = i * 3 * D + D + hh * hd;
+        const vo = i * 3 * D + 2 * D + hh * hd;
+        const dst = (hh * Npix + i) * hd;
+        for (let c0 = 0; c0 < hd; c0++) { K[dst + c0] = qkv[ko + c0]; V[dst + c0] = qkv[vo + c0]; }
+      }
+    }
+    visKV.push({ K, V });
+    if (l === depth - 1) break;
+
+    for (let hh = 0; hh < H; hh++) {
+      for (let i = 0; i < Npix; i++) {
+        const qo = i * 3 * D + hh * hd;
+        let mx = -Infinity;
+        for (let j = 0; j < Npix; j++) {
+          const ko = (hh * Npix + j) * hd;
+          let dot = 0;
+          for (let c0 = 0; c0 < hd; c0++) dot += qkv[qo + c0] * K[ko + c0];
+          const s = dot * invSqrtHd;
+          sc[j] = s; if (s > mx) mx = s;
+        }
+        let sum = 0;
+        for (let j = 0; j < Npix; j++) { sc[j] = Math.exp(sc[j] - mx); sum += sc[j]; }
+        const inv = 1 / sum;
+        const oo = i * D + hh * hd;
+        for (let c0 = 0; c0 < hd; c0++) att[oo + c0] = 0;
+        for (let j = 0; j < Npix; j++) {
+          const w = sc[j] * inv, vo = (hh * Npix + j) * hd;
+          for (let c0 = 0; c0 < hd; c0++) att[oo + c0] += w * V[vo + c0];
+        }
+      }
+    }
+
+    linear(att, Npix, D, P[pre + "proj_i.weight"], P[pre + "proj_i.bias"], D, tmp);
+    for (let r = 0; r < Npix; r++) {
+      const o = r * D;
+      for (let d = 0; d < D; d++) X[o + d] += gate1[d] * tmp[o + d];
+    }
+    adaLayerNorm(X, Npix, D, shift2, scale2, h);
+    linear(h, Npix, D, P[pre + "fc1_i.weight"], P[pre + "fc1_i.bias"], F, ff);
+    for (let i = 0; i < Npix * F; i++) ff[i] = gelu(ff[i]);
+    linear(ff, Npix, F, P[pre + "fc2_i.weight"], P[pre + "fc2_i.bias"], D, tmp);
+    for (let r = 0; r < Npix; r++) {
+      const o = r * D;
+      for (let d = 0; d < D; d++) X[o + d] += gate2[d] * tmp[o + d];
+    }
+  }
+  return visKV;
+}
+
+function decodeTextStep(m, tokId, pos, visKV, txtKV) {
+  const { D, depth, H, hd, F, Npix, nVocab, P } = m;
+  const hT = new Float32Array(D);
+  const emb = P["text_emb_i2t.weight"], posE = P["txt_pos_i2t"];
+  const eo = tokId * D, po = pos * D;
+  for (let d = 0; d < D; d++) hT[d] = emb[eo + d] + posE[po + d];
+
+  const norm = new Float32Array(D);
+  const qkv = new Float32Array(3 * D);
+  const att = new Float32Array(D);
+  const ff = new Float32Array(F);
+  const tmp = new Float32Array(D);
+  const sc = new Float32Array(Npix + I2T_LEN);
+  const invSqrtHd = 1 / Math.sqrt(hd);
+  const curLen = pos + 1;
+
+  for (let l = 0; l < depth; l++) {
+    const pre = `blocks.${l}.i2t_text.`;
+    layerNorm(hT, 1, D, P[pre + "norm_t1.weight"], P[pre + "norm_t1.bias"], norm);
+    linear(norm, 1, D, P[pre + "qkv_t.weight"], P[pre + "qkv_t.bias"], 3 * D, qkv);
+    rmsNormHeadsInPlace(qkv, 1, 3 * D, 0, H, hd, P[pre + "q_norm_t.weight"]);
+    rmsNormHeadsInPlace(qkv, 1, 3 * D, D, H, hd, P[pre + "k_norm_t.weight"]);
+
+    const tk = txtKV[l].K, tv = txtKV[l].V;
+    const vk = visKV[l].K, vv = visKV[l].V;
+    for (let hh = 0; hh < H; hh++) {
+      const dst = (hh * I2T_LEN + pos) * hd;
+      const ko = D + hh * hd, vo = 2 * D + hh * hd;
+      for (let c0 = 0; c0 < hd; c0++) { tk[dst + c0] = qkv[ko + c0]; tv[dst + c0] = qkv[vo + c0]; }
+
+      const qo = hh * hd;
+      let mx = -Infinity;
+      for (let j = 0; j < Npix; j++) {
+        const vko = (hh * Npix + j) * hd;
+        let dot = 0;
+        for (let c0 = 0; c0 < hd; c0++) dot += qkv[qo + c0] * vk[vko + c0];
+        const s = dot * invSqrtHd;
+        sc[j] = s; if (s > mx) mx = s;
+      }
+      for (let j = 0; j < curLen; j++) {
+        const tko = (hh * I2T_LEN + j) * hd;
+        let dot = 0;
+        for (let c0 = 0; c0 < hd; c0++) dot += qkv[qo + c0] * tk[tko + c0];
+        const s = dot * invSqrtHd;
+        sc[Npix + j] = s; if (s > mx) mx = s;
+      }
+      let sum = 0;
+      const tot = Npix + curLen;
+      for (let j = 0; j < tot; j++) { sc[j] = Math.exp(sc[j] - mx); sum += sc[j]; }
+      const inv = 1 / sum;
+      for (let c0 = 0; c0 < hd; c0++) att[qo + c0] = 0;
+      for (let j = 0; j < Npix; j++) {
+        const w = sc[j] * inv, vvo = (hh * Npix + j) * hd;
+        for (let c0 = 0; c0 < hd; c0++) att[qo + c0] += w * vv[vvo + c0];
+      }
+      for (let j = 0; j < curLen; j++) {
+        const w = sc[Npix + j] * inv, tvo = (hh * I2T_LEN + j) * hd;
+        for (let c0 = 0; c0 < hd; c0++) att[qo + c0] += w * tv[tvo + c0];
+      }
+    }
+
+    linear(att, 1, D, P[pre + "proj_t.weight"], P[pre + "proj_t.bias"], D, tmp);
+    for (let d = 0; d < D; d++) hT[d] += tmp[d];
+    layerNorm(hT, 1, D, P[pre + "norm_t2.weight"], P[pre + "norm_t2.bias"], norm);
+    linear(norm, 1, D, P[pre + "fc1_t.weight"], P[pre + "fc1_t.bias"], F, ff);
+    for (let i = 0; i < F; i++) ff[i] = gelu(ff[i]);
+    linear(ff, 1, F, P[pre + "fc2_t.weight"], P[pre + "fc2_t.bias"], D, tmp);
+    for (let d = 0; d < D; d++) hT[d] += tmp[d];
+  }
+
+  layerNorm(hT, 1, D, P["norm_txt_out.weight"], P["norm_txt_out.bias"], norm);
+  return linear(norm, 1, D, P["lm_head.weight"], P["lm_head.bias"], nVocab);
+}
+
+function generateCaptionFromTokens(m, pixTokens, temperature = 0.0, maxWords = T2I_LEN) {
+  const x = encodeTokensToTensor(pixTokens);
+  const visKV = encodeImageKV(m, x);
+  const txtKV = [];
+  for (let l = 0; l < m.depth; l++) {
+    txtKV.push({
+      K: new Float32Array(m.H * I2T_LEN * m.hd),
+      V: new Float32Array(m.H * I2T_LEN * m.hd),
+    });
+  }
+  let cur = BOS;
+  const outIds = [];
+  let firstLogits = null;
+  for (let pos = 0; pos < maxWords; pos++) {
+    const logits = decodeTextStep(m, cur, pos, visKV, txtKV);
+    if (pos === 0) firstLogits = Float32Array.from(logits);
+    logits[PAD] = -1e9;
+    logits[NULL_ID] = -1e9;
+    logits[BOS] = -1e9;
+    let nxt = EOS;
+    if (temperature <= 0) {
+      let best = -Infinity;
+      for (let i = 0; i < logits.length; i++) {
+        if (logits[i] > best) { best = logits[i]; nxt = i; }
+      }
+    } else {
+      let mx = -Infinity;
+      for (let i = 0; i < logits.length; i++) {
+        const v = logits[i] / temperature;
+        if (v > mx) mx = v;
+      }
+      let sum = 0;
+      const probs = new Float32Array(logits.length);
+      for (let i = 0; i < logits.length; i++) {
+        const e = Math.exp(logits[i] / temperature - mx);
+        probs[i] = e; sum += e;
+      }
+      let r = Math.random() * sum;
+      for (let i = 0; i < probs.length; i++) {
+        r -= probs[i];
+        if (r <= 0) { nxt = i; break; }
+      }
+    }
+    outIds.push(nxt);
+    if (nxt === EOS) break;
+    cur = nxt;
+  }
+  const words = decodeCaptionTokens(outIds);
+  return { caption: words.join(" "), words, ids: outIds, firstLogits };
+}
+
+// ==================== MODEL INITIALIZATION ====================
+let modelPromise = null;
+function setModelStatus(state, text, meta) {
+  const dot = $("statusDot");
+  dot.className = "dot" + (state === "ok" ? " ok" : state === "err" ? " err" : "");
+  $("modelStatus").textContent = text;
+  if (meta !== undefined) $("modelMeta").textContent = meta;
+}
+
+async function initAssetsAndModel() {
+  if (modelPromise) return modelPromise;
+  modelPromise = (async () => {
+    setModelStatus("busy", T("loading_cfg"), "");
+    const [cfgRes, vocRes, palRes] = await Promise.all([
+      fetchCached("config.json"),
+      fetchCached("vocab.json"),
+      fetchCached("palette.bin"),
+    ]);
+    CONFIG = JSON.parse(new TextDecoder().decode(cfgRes.buf));
+    VOCAB = JSON.parse(new TextDecoder().decode(vocRes.buf));
+    INV_VOCAB = { 0: "<pad>", 1: "<unk>", 2: "<null>", 3: "<bos>", 4: "<eos>" };
+    for (const [w, idx] of Object.entries(VOCAB)) INV_VOCAB[idx] = w;
+    PAL_RGB = new Uint8Array(palRes.buf);
+    PALETTE = new Float32Array(4096 * 3);
+    for (let i = 0; i < 4096 * 3; i++) PALETTE[i] = PAL_RGB[3 + i] / 127.5 - 1;
+
+    // Render brand icon & 8 held-out presets immediately once palette is ready
+    initBrandAndPresets();
+    checkCaption();
+
+    // Fetch fp16 weights with live progress bar
+    $("progressWrap").classList.add("show");
+    $("progressFill").style.width = "0%";
+    const wRes = await fetchCached("web/model_fp16.safetensors", (got, tot) => {
+      const pct = Math.min(100, Math.round((got / tot) * 100));
+      $("progressFill").style.width = pct + "%";
+      setModelStatus("busy", T("downloading")((got / 1048576).toFixed(1), (tot / 1048576).toFixed(1), pct));
+    });
+    $("progressFill").style.width = "100%";
+    setModelStatus("busy", T("parsing"));
+    await new Promise(r => setTimeout(r, 15));
+
+    const P = parseSafetensors(wRes.buf);
+    const mc = CONFIG.model;
+    const m = {
+      P,
+      D: mc.width,
+      depth: mc.depth,
+      H: mc.heads,
+      hd: mc.width / mc.heads,
+      F: mc.width * mc.mlp_ratio,
+      p: mc.patch,
+      G: 16 / mc.patch,
+      pd: 4 * mc.patch * mc.patch,
+      Npix: (16 / mc.patch) * (16 / mc.patch),
+      nVocab: mc.n_vocab,
+      pixPos: sincos2d(16 / mc.patch, mc.width),
+    };
+    MODEL = m;
+
+    try { GPU_BB = await GPUBackbone.create(m); } catch (e) { console.warn("WebGPU init failed:", e); GPU_BB = null; }
+
+    $("progressWrap").classList.remove("show");
+    const meta = (wRes.fromCache ? T("cached_tag") + " · " : "") + (IS_LOCAL ? "local" : "HF Hub");
+    setModelStatus("ok", GPU_BB ? T("ready_gpu") : T("ready_cpu"), meta);
+    $("goBtn").disabled = false;
+    $("captionBtn").disabled = false;
+    $("sendToT2IBtn").disabled = false;
+
+    // Automatically caption the currently loaded preset in Tab 2
+    runI2T();
+    return MODEL;
+  })();
+  modelPromise.catch(e => {
+    $("progressWrap").classList.remove("show");
+    setModelStatus("err", T("load_err") + e.message);
+    console.error(e);
+  });
+  return modelPromise;
+}
+
+// ==================== UI: THEME, LANGUAGE & TABS ====================
+function applyTheme(t) {
+  if (t) document.documentElement.setAttribute("data-theme", t);
+  else document.documentElement.removeAttribute("data-theme");
+  const dark = document.documentElement.getAttribute("data-theme") === "dark" ||
+    (!document.documentElement.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+  $("themeBtn").textContent = dark ? "☀" : "☾";
+}
+try { applyTheme(localStorage.getItem("omni_theme")); } catch (e) { applyTheme(null); }
+$("themeBtn").onclick = () => {
+  const curDark = document.documentElement.getAttribute("data-theme") === "dark" ||
+    (!document.documentElement.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+  const next = curDark ? "light" : "dark";
+  try { localStorage.setItem("omni_theme", next); } catch (e) {}
+  applyTheme(next);
+};
+
+function applyLang() {
+  document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const val = T(el.dataset.i18n);
+    if (typeof val === "string") el.textContent = val;
+  });
+  $("langBtn").textContent = LANG === "zh" ? "English" : "中文";
+  if (MODEL) {
+    setModelStatus("ok", GPU_BB ? T("ready_gpu") : T("ready_cpu"));
+  }
+  if (VOCAB) checkCaption();
+  updatePresetGtDisplay();
+}
+$("langBtn").onclick = () => {
+  LANG = LANG === "zh" ? "en" : "zh";
+  try { localStorage.setItem("omni_lang", LANG); } catch (e) {}
+  applyLang();
+};
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach(b => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  $("viewT2I").classList.toggle("active", name === "t2i");
+  $("viewI2T").classList.toggle("active", name === "i2t");
+}
+document.querySelectorAll(".tab").forEach(b => { b.onclick = () => switchTab(b.dataset.tab); });
+
+// ==================== UI: TAB 1 (TEXT -> IMAGE) ====================
+let lastGenerated = []; // [{ tok, seed, idx, capEl }]
+
+function checkCaption() {
+  if (!VOCAB) return;
+  const { unknown, truncated } = tokenizeT2I($("caption").value);
+  $("warn").textContent = (unknown.length ? T("unk")(unknown) : "") + (truncated ? T("trunc") : "");
+}
+
+function makeSpriteTile(tok, filename, idx) {
+  const c = document.createElement("canvas");
+  c.width = 16; c.height = 16;
+  c.className = "checker";
+  renderTokensToCanvas(tok, c);
+
+  const tile = document.createElement("div");
+  tile.className = "tile";
+
+  const acts = document.createElement("div");
+  acts.className = "tile-actions";
+
+  const dl = document.createElement("a");
+  dl.textContent = T("png");
+  dl.href = c.toDataURL("image/png");
+  dl.download = filename + ".png";
+
+  const capBtn = document.createElement("button");
+  capBtn.type = "button";
+  capBtn.textContent = T("tile_cap");
+
+  const editBtn = document.createElement("button");
+  editBtn.type = "button";
+  editBtn.textContent = T("tile_edit");
+
+  const capEl = document.createElement("div");
+  capEl.className = "tile-cap";
+  capEl.style.display = "none";
+
+  capBtn.onclick = () => {
+    if (!MODEL) return;
+    const t0 = performance.now();
+    const res = generateCaptionFromTokens(MODEL, tok, 0.0);
+    const ms = performance.now() - t0;
+    capEl.textContent = `"${res.caption}" (${ms.toFixed(0)} ms)`;
+    capEl.style.display = "block";
+  };
+  editBtn.onclick = () => {
+    loadTokensIntoStudio(tok, null);
+    switchTab("i2t");
+    runI2T();
+  };
+
+  acts.append(dl, capBtn, editBtn);
+  tile.append(c, acts, capEl);
+  return { tile, capEl };
+}
+
+async function runT2I() {
+  $("goBtn").disabled = true;
+  $("captionAllBtn").disabled = true;
+  try {
+    const m = await initAssetsAndModel();
+    const useGpu = !$("forcecpu").checked && GPU_BB ? GPU_BB : null;
+    const n = Math.max(1, Math.min(32, +$("count").value | 0));
+    const steps = Math.max(1, Math.min(64, +$("steps").value | 0));
+    const cfg = Math.max(1, Math.min(6, +$("cfg").value || 1.5));
+    const seed0 = Math.max(0, +$("seed").value | 0);
+    const seed = seed0 || (1 + Math.floor(Math.random() * 2147483646));
+    const tStop = (CONFIG && CONFIG.sampler && CONFIG.sampler.t_stop != null) ? CONFIG.sampler.t_stop : 0.05;
+    const { ids } = tokenizeT2I($("caption").value);
+
+    const t0 = performance.now();
+    const toks = await generateT2I(
+      m, useGpu, new Array(n).fill(ids), gaussNoise(seed, n),
+      steps, cfg, cfg, tStop,
+      async (s, S) => {
+        $("status").textContent = T("step")(s, S);
+        await new Promise(r => setTimeout(r, 0));
+      }
+    );
+    const ms = performance.now() - t0;
+    lastGenerated = [];
+    const nodes = toks.map((tok, i) => {
+      const { tile, capEl } = makeSpriteTile(tok, `omni-seed${seed}-${i}`, i);
+      lastGenerated.push({ tok, capEl });
+      return tile;
+    });
+    $("grid").replaceChildren(...nodes);
+    $("captionAllBtn").style.display = "inline-block";
+    $("status").textContent = T("done_t2i")(
+      useGpu ? "WebGPU" : "CPU", n, (ms / 1000).toFixed(2), (ms / n).toFixed(0), steps, cfg, seed
+    );
+  } catch (e) {
+    $("status").textContent = T("err") + e.message;
+    console.error(e);
+  }
+  $("goBtn").disabled = false;
+  $("captionAllBtn").disabled = false;
+}
+
+$("captionAllBtn").onclick = async () => {
+  if (!MODEL || !lastGenerated.length) return;
+  $("captionAllBtn").disabled = true;
+  for (const item of lastGenerated) {
+    const t0 = performance.now();
+    const res = generateCaptionFromTokens(MODEL, item.tok, 0.0);
+    const ms = performance.now() - t0;
+    item.capEl.textContent = `"${res.caption}" (${ms.toFixed(0)} ms)`;
+    item.capEl.style.display = "block";
+    await new Promise(r => setTimeout(r, 0));
+  }
+  $("captionAllBtn").disabled = false;
+};
+
+// ==================== UI: TAB 2 (IMAGE -> TEXT & PIXEL STUDIO) ====================
+let studioTokens = new Uint16Array(256);
+let undoStack = [];
+let activePresetIdx = 0;
+let activeTool = "brush";
+let mirrorX = false;
+let currentColorHex = SWATCH_HEX[6]; // crimson red
+let currentPaletteIdx = 1;
+let isDrawing = false;
+let autoCapTimer = null;
+
+function hexToRgb(hex) {
+  const v = parseInt(hex.slice(1), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+function rgbToHex(r, g, b) {
+  return "#" + [r, g, b].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+function setActiveColor(hex) {
+  currentColorHex = hex;
+  $("colorPicker").value = hex;
+  $("colorReadout").textContent = hex;
+  if (PALETTE) {
+    const [r, g, b] = hexToRgb(hex);
+    currentPaletteIdx = nearestPaletteIndex(r, g, b);
+  }
+  document.querySelectorAll(".swatch").forEach(s => s.classList.toggle("active", s.dataset.hex === hex));
+}
+
+function pushUndo() {
+  undoStack.push(studioTokens.slice());
+  if (undoStack.length > 40) undoStack.shift();
+}
+
+function redrawStudio() {
+  if (!PAL_RGB) return;
+  renderTokensToCanvas(studioTokens, $("drawCanvas"));
+}
+
+function updatePresetGtDisplay() {
+  const el = $("captionGt");
+  if (activePresetIdx !== null && I2T_PRESETS[activePresetIdx]) {
+    el.textContent = T("gt_prefix") + `"${I2T_PRESETS[activePresetIdx].label}"`;
+    el.style.display = "block";
+  } else {
+    el.style.display = "none";
+  }
+}
+
+function loadTokensIntoStudio(tok, presetIdx) {
+  pushUndo();
+  studioTokens = Uint16Array.from(tok);
+  activePresetIdx = presetIdx;
+  document.querySelectorAll(".preset-btn").forEach((b, i) => b.classList.toggle("active", i === presetIdx));
+  updatePresetGtDisplay();
+  redrawStudio();
+}
+
+function initBrandAndPresets() {
+  // Use crystal potion bottle preset as crisp pixel-art brand icon
+  const iconTok = decodeB64Uint16(I2T_PRESETS[5].tokens_b64);
+  renderTokensToCanvas(iconTok, $("brandIcon"));
+
+  // Snap default brush colour to palette
+  setActiveColor(currentColorHex);
+
+  const strip = $("presetsStrip");
+  strip.replaceChildren();
+  I2T_PRESETS.forEach((p, idx) => {
+    const tok = decodeB64Uint16(p.tokens_b64);
+    p._tok = tok;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset-btn" + (idx === 0 ? " active" : "");
+    btn.title = p.label;
+    const c = document.createElement("canvas");
+    c.width = 16; c.height = 16;
+    c.className = "checker";
+    renderTokensToCanvas(tok, c);
+    const sp = document.createElement("span");
+    sp.textContent = p.short;
+    btn.append(c, sp);
+    btn.onclick = () => {
+      loadTokensIntoStudio(tok, idx);
+      runI2T();
+    };
+    strip.append(btn);
+  });
+
+  // Load first preset into studio canvas
+  studioTokens = I2T_PRESETS[0]._tok.slice();
+  activePresetIdx = 0;
+  updatePresetGtDisplay();
+  redrawStudio();
+}
+
+function scheduleAutoCaption() {
+  if (!$("autoCap").checked || !MODEL) return;
+  clearTimeout(autoCapTimer);
+  autoCapTimer = setTimeout(runI2T, 160);
+}
+
+function floodFill(x0, y0, targetVal, replaceVal) {
+  if (targetVal === replaceVal) return;
+  const stack = [[x0, y0]];
+  while (stack.length) {
+    const [x, y] = stack.pop();
+    if (x < 0 || x >= 16 || y < 0 || y >= 16) continue;
+    const idx = y * 16 + x;
+    if (studioTokens[idx] !== targetVal) continue;
+    studioTokens[idx] = replaceVal;
+    stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+}
+
+function canvasCoords(ev) {
+  const rect = $("drawCanvas").getBoundingClientRect();
+  const x = Math.floor(((ev.clientX - rect.left) / rect.width) * 16);
+  const y = Math.floor(((ev.clientY - rect.top) / rect.height) * 16);
+  return [Math.max(0, Math.min(15, x)), Math.max(0, Math.min(15, y))];
+}
+
+function applyToolAt(x, y, isInitial) {
+  const idx = y * 16 + x;
+  if (activeTool === "pick") {
+    const k = studioTokens[idx];
+    if (k !== 0 && PAL_RGB) {
+      setActiveColor(rgbToHex(PAL_RGB[3 * k], PAL_RGB[3 * k + 1], PAL_RGB[3 * k + 2]));
+      setTool("brush");
+    }
+    return;
+  }
+  if (isInitial) {
+    pushUndo();
+    activePresetIdx = null;
+    document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+    updatePresetGtDisplay();
+  }
+  if (activeTool === "fill") {
+    if (!isInitial) return;
+    floodFill(x, y, studioTokens[idx], currentPaletteIdx);
+  } else {
+    const val = activeTool === "eraser" ? 0 : currentPaletteIdx;
+    studioTokens[idx] = val;
+    if (mirrorX) studioTokens[y * 16 + (15 - x)] = val;
+  }
+  redrawStudio();
+  scheduleAutoCaption();
+}
+
+function setTool(t) {
+  activeTool = t;
+  document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("active", b.dataset.tool === t));
+}
+document.querySelectorAll("[data-tool]").forEach(b => { b.onclick = () => setTool(b.dataset.tool); });
+
+$("mirrorBtn").onclick = () => {
+  mirrorX = !mirrorX;
+  $("mirrorBtn").classList.toggle("active", mirrorX);
+};
+$("gridBtn").onclick = () => {
+  const hidden = $("gridOverlay").classList.toggle("hidden");
+  $("gridBtn").classList.toggle("active", !hidden);
+};
+$("undoBtn").onclick = () => {
+  if (!undoStack.length) return;
+  studioTokens = undoStack.pop();
+  activePresetIdx = null;
+  document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+  updatePresetGtDisplay();
+  redrawStudio();
+  scheduleAutoCaption();
+};
+$("clearBtn").onclick = () => {
+  pushUndo();
+  studioTokens.fill(0);
+  activePresetIdx = null;
+  document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+  updatePresetGtDisplay();
+  redrawStudio();
+  scheduleAutoCaption();
+};
+
+const drawCanvas = $("drawCanvas");
+drawCanvas.addEventListener("pointerdown", ev => {
+  ev.preventDefault();
+  drawCanvas.setPointerCapture(ev.pointerId);
+  isDrawing = true;
+  const [x, y] = canvasCoords(ev);
+  applyToolAt(x, y, true);
+});
+drawCanvas.addEventListener("pointermove", ev => {
+  if (!isDrawing) return;
+  const [x, y] = canvasCoords(ev);
+  applyToolAt(x, y, false);
+});
+drawCanvas.addEventListener("pointerup", () => { isDrawing = false; });
+drawCanvas.addEventListener("pointercancel", () => { isDrawing = false; });
+
+function loadImageFileToStudio(file) {
+  if (!file || !PALETTE) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const tmp = document.createElement("canvas");
+    tmp.width = 16; tmp.height = 16;
+    const ctx = tmp.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, 16, 16);
+    ctx.drawImage(img, 0, 0, 16, 16);
+    const data = ctx.getImageData(0, 0, 16, 16).data;
+    const tok = new Uint16Array(256);
+    for (let i = 0; i < 256; i++) {
+      const a = data[4 * i + 3];
+      if (a < 128) tok[i] = 0;
+      else tok[i] = nearestPaletteIndex(data[4 * i], data[4 * i + 1], data[4 * i + 2]);
+    }
+    URL.revokeObjectURL(url);
+    loadTokensIntoStudio(tok, null);
+    runI2T();
+  };
+  img.src = url;
+}
+
+$("uploadBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = ev => {
+  if (ev.target.files && ev.target.files[0]) loadImageFileToStudio(ev.target.files[0]);
+  ev.target.value = "";
+};
+$("downloadSpriteBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = $("drawCanvas").toDataURL("image/png");
+  a.download = "sprite-16x16.png";
+  a.click();
+};
+
+const frame = $("canvasFrame");
+frame.addEventListener("dragover", ev => { ev.preventDefault(); frame.classList.add("dragover"); });
+frame.addEventListener("dragleave", () => frame.classList.remove("dragover"));
+frame.addEventListener("drop", ev => {
+  ev.preventDefault();
+  frame.classList.remove("dragover");
+  const file = ev.dataTransfer.files && ev.dataTransfer.files[0];
+  if (file) loadImageFileToStudio(file);
+});
+window.addEventListener("paste", ev => {
+  if (!$("viewI2T").classList.contains("active")) return;
+  const items = ev.clipboardData && ev.clipboardData.items;
+  if (!items) return;
+  for (const it of items) {
+    if (it.type.startsWith("image/")) {
+      loadImageFileToStudio(it.getAsFile());
+      break;
+    }
+  }
+});
+
+let lastPredictedCaption = "";
+function runI2T() {
+  if (!MODEL) return;
+  let hasOpaque = false;
+  for (let i = 0; i < 256; i++) { if (studioTokens[i] !== 0) { hasOpaque = true; break; } }
+  if (!hasOpaque) {
+    lastPredictedCaption = "";
+    $("captionOut").textContent = T("blank_canvas");
+    $("i2tLatency").textContent = "";
+    $("captionTokens").replaceChildren();
+    return;
+  }
+  const temp = Math.max(0, Math.min(1.5, +$("i2tTemp").value || 0));
+  const t0 = performance.now();
+  const res = generateCaptionFromTokens(MODEL, studioTokens, temp);
+  const ms = performance.now() - t0;
+  lastPredictedCaption = res.caption;
+  $("captionOut").textContent = res.caption || "(empty)";
+  $("i2tLatency").textContent = T("cap_ms")(ms);
+  $("captionTokens").replaceChildren(...res.words.map(w => {
+    const s = document.createElement("span");
+    s.className = "tok-pill";
+    s.textContent = w;
+    return s;
+  }));
+}
+
+$("captionBtn").onclick = runI2T;
+$("sendToT2IBtn").onclick = () => {
+  if (!lastPredictedCaption) return;
+  $("caption").value = lastPredictedCaption;
+  checkCaption();
+  switchTab("t2i");
+  runT2I();
+};
+
+// ==================== BOOTSTRAP STATIC CONTROLS ====================
+EXAMPLES.forEach(ex => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "chip";
+  b.textContent = ex;
+  b.onclick = () => { $("caption").value = ex; checkCaption(); };
+  $("examples").append(b);
+});
+
+SWATCH_HEX.forEach(hex => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "swatch";
+  b.dataset.hex = hex;
+  b.style.background = hex;
+  b.title = hex;
+  b.onclick = () => { setActiveColor(hex); if (activeTool === "eraser") setTool("brush"); };
+  $("swatches").append(b);
+});
+$("colorPicker").addEventListener("input", ev => {
+  setActiveColor(ev.target.value);
+  if (activeTool === "eraser") setTool("brush");
+});
+
+$("caption").addEventListener("input", checkCaption);
+$("caption").addEventListener("keydown", ev => { if (ev.key === "Enter" && !$("goBtn").disabled) runT2I(); });
+$("goBtn").onclick = runT2I;
+$("goBtn").disabled = true;
+$("captionBtn").disabled = true;
+$("sendToT2IBtn").disabled = true;
+
+applyLang();
+initAssetsAndModel();
+</script>
+</body>
+</html>

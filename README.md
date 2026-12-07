@@ -10,7 +10,7 @@ A tiny unified multimodal model (18.9M total parameters) for 16×16 pixel-art sp
 
 *Image-to-text greedy captioning on the first 16 held-out sprites (never seen during training). Not cherry-picked.*
 
-Weights: [huggingface.co/AnticPan/mini-pixel-art-omni](https://huggingface.co/AnticPan/mini-pixel-art-omni) · Technical Report: [report.md](report.md) · Predecessor (T2I-only): [github.com/AnticPan/mini-pixel-art](https://github.com/AnticPan/mini-pixel-art)
+**[Try it in your browser (WebGPU Demo) →](https://anticpan.github.io/mini-pixel-art-omni/)** · Weights: [huggingface.co/AnticPan/mini-pixel-art-omni](https://huggingface.co/AnticPan/mini-pixel-art-omni) · Technical Report: [report.md](report.md) · Predecessor (T2I-only): [github.com/AnticPan/mini-pixel-art](https://github.com/AnticPan/mini-pixel-art)
 
 ## Quick Start
 
@@ -49,6 +49,34 @@ python -m mini_pixel_art_omni t2i "red potion bottle" "silver greatsword" --n 8 
 # Image-to-text: caption one or more 16×16 pixel-art PNGs
 python -m mini_pixel_art_omni i2t sprite1.png sprite2.png
 ```
+
+### ONNX Runtime (no PyTorch required)
+
+Pre-exported opset-17 ONNX models for both T2I (`onnx/t2i.onnx`, 43.5 MB) and I2T (`onnx/i2t.onnx`, 51.4 MB) are hosted alongside the PyTorch weights on Hugging Face and run with pure NumPy + ONNX Runtime:
+
+```bash
+pip install onnxruntime numpy Pillow huggingface_hub
+```
+
+```python
+from PIL import Image
+from mini_pixel_art_omni import OnnxPipeline
+
+pipe = OnnxPipeline.from_pretrained("AnticPan/mini-pixel-art-omni")
+
+# Text-to-Image -> uint8 RGBA array [B, 16, 16, 4]
+sprites = pipe.generate(["red potion bottle", "golden key"], seed=0)
+Image.fromarray(sprites[0], "RGBA").save("potion.png")
+
+# Image-to-Text -> list[str]
+print(pipe.caption(sprites))
+```
+
+Verified against PyTorch fp32: `onnx/t2i.onnx` has `1.21e-5` forward max error and **99.94%** 16-step pixel agreement; `onnx/i2t.onnx` has `2.53e-5` logit max error and **32/32** exact caption agreement on held-out sprites.
+
+### Browser Demo (WebGPU)
+
+Open the **[interactive WebGPU demo](https://anticpan.github.io/mini-pixel-art-omni/)** (`docs/index.html`) to run both **Text → Image** generation and **Image → Text** captioning (with an interactive 16×16 pixel-art editor and 8 held-out test sprites) 100% locally in your browser via custom WGSL compute shaders and automatic CPU fallback. The page streams compact fp16 weights (`web/model_fp16.safetensors`, 38.0 MB; 100% exact I2T match and 0.058/255 mean RGB L1 vs. fp32) directly from Hugging Face and caches them in the browser.
 
 ### Inference Notes
 
@@ -135,6 +163,9 @@ python -m training.train --data data --out outputs/omni-s0 --mode unified --seed
 
 # 3. Export EMA weights to Hugging Face release format (model.safetensors + config.json)
 python -m training.export_safetensors --ckpt outputs/omni-s0/final.pt --data data --out exported_release
+
+# 4. (Optional) Export ONNX models (onnx/t2i.onnx, onnx/i2t.onnx) & WebGPU fp16 weights (web/model_fp16.safetensors)
+python -m training.export_onnx --release exported_release
 ```
 
 ## Limitations
@@ -148,12 +179,13 @@ python -m training.export_safetensors --ckpt outputs/omni-s0/final.pt --data dat
 
 ```text
 mini_pixel_art_omni/        standalone modular inference package (zero training dependencies)
-  __init__.py               public exports (Pipeline, PixelArtOmni, sample_t2i)
+  __init__.py               lazy public exports (Pipeline, OnnxPipeline, PixelArtOmni, sample_t2i)
   text.py                   word-level tokenizer & T2I/I2T caption encode/decode
   codec.py                  palette encoding, nearest-colour snapping & RGBA conversion
   model.py                  PixelArtOmni MoT architecture with static KV caches
   sampler.py                flow matching Euler/Heun sampler with CFG & t_stop=0.05
-  pipeline.py               Pipeline (Hugging Face Hub & local loader, generate, caption)
+  pipeline.py               PyTorch Pipeline (Hugging Face Hub & local loader, generate, caption)
+  onnx_pipeline.py          zero-PyTorch OnnxPipeline (ONNX Runtime + NumPy, generate & caption)
   cli.py                    CLI entrypoint (`python -m mini_pixel_art_omni t2i|i2t`)
   __main__.py               module runner
 training/                   clean, reproducible training & export pipeline
@@ -163,6 +195,9 @@ training/                   clean, reproducible training & export pipeline
   losses.py                 flow matching velocity loss, causal AR CE & task-private grad scaling
   train.py                  single-GPU training loop with bf16, torch.compile & EMA
   export_safetensors.py     export EMA checkpoint -> model.safetensors + config.json
+  export_onnx.py            export opset-17 onnx/t2i.onnx, onnx/i2t.onnx & web/model_fp16.safetensors
+docs/
+  index.html                standalone WebGPU + CPU browser demo for GitHub Pages (T2I + I2T Studio)
 assets/                     architecture diagram and T2I / I2T showcase sheets
 report.md                   technical report (design choices, ablations, replication & analysis)
 requirements.txt            minimal runtime dependencies
